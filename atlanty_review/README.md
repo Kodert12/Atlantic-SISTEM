@@ -1,0 +1,56 @@
+# Atlanty — Render + Supabase
+
+Aplicación web Express alojada en Render con PostgreSQL de Supabase. Los datos operativos se guardan en `public.atlanty_app_state` como un documento JSONB que conserva la estructura que utiliza actualmente la interfaz (clientes, promociones, incidencias, visitas y movimientos financieros).
+
+## 1. Preparar Supabase
+
+1. Crea un proyecto en Supabase.
+2. Abre **SQL Editor → New query**.
+3. Copia y ejecuta todo el contenido de `database/schema.sql`.
+4. En **Project Settings → Database**, copia la cadena de conexión PostgreSQL. Para Render utiliza el pooler de Supabase en modo **Session** si la conexión directa no funciona en tu red/plan.
+5. Sustituye `[PASSWORD]` por la contraseña real de la base de datos. No compartas esa contraseña ni la subas a GitHub.
+
+La aplicación utiliza el servidor Express como intermediario. No pongas la contraseña de PostgreSQL ni una clave `service_role` en el navegador. La tabla `atlanty_app_state` revoca acceso a los roles `anon` y `authenticated`.
+
+## 2. Publicar en Render
+
+1. Sube el contenido de esta carpeta a un repositorio privado de GitHub.
+2. En Render crea un **New → Web Service** y conecta ese repositorio.
+3. Render detecta `render.yaml`; confirma `npm install` como build command y `npm start` como start command.
+4. En **Environment**, agrega:
+   - `DATABASE_URL`: cadena PostgreSQL de Supabase.
+   - `DATABASE_SSL`: `true`.
+   - `NODE_ENV`: `production`.
+   - `ADMIN_USERNAME`: usuario que utilizarás para ingresar.
+   - `ADMIN_PASSWORD`: contraseña larga y única (mínimo 16 caracteres recomendado).
+   - `SESSION_SECRET`: secreto aleatorio largo, distinto de la contraseña.
+5. Guarda y despliega. La ruta `/api/health` debe responder `{"status":"ok","database":"connected"}`.
+
+Puedes generar `SESSION_SECRET` con `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`.
+
+## 3. Iniciar sesión
+
+Abre la URL de Render e ingresa con `ADMIN_USERNAME` y `ADMIN_PASSWORD`. La sesión se guarda en una cookie HttpOnly, Secure y SameSite=Strict. Las operaciones de guardado de la interfaz se sincronizan con Supabase.
+
+## 4. Importante sobre los datos anteriores
+
+Los datos que estaban guardados en `localStorage` de una versión anterior no se copian automáticamente. Exporta o conserva esos datos antes de limpiar el navegador. La base de datos nueva inicia vacía. No uses los registros ficticios de demostración como datos reales.
+
+## 5. Verificación
+
+Ejecuta `npm test` para las pruebas del proyecto. Después del despliegue, verifica `/api/health`, inicia sesión, crea un registro de prueba y vuelve a cargar la página para confirmar que permanece guardado.
+
+## Arquitectura y seguridad
+
+- Render sirve la interfaz y la API Express.
+- Supabase PostgreSQL almacena el estado de los módulos.
+- Las credenciales PostgreSQL permanecen exclusivamente en variables de entorno del servidor.
+- El acceso de la aplicación está protegido por credenciales configuradas en Render.
+- Antes de usar datos personales o financieros reales en producción, añade usuarios individuales, roles/permisos, auditoría y copias de seguridad. Esta versión incluye un acceso administrativo único, no un sistema multiusuario.
+
+
+## Aplicación sin datos de demostración
+
+La versión actual inicia con clientes, membresías, visitas, promociones, incidencias y movimientos vacíos. No carga ni importa datos desde `localStorage`; Supabase es la única fuente de datos.
+
+Si anteriormente guardaste registros de prueba en la tabla `atlanty_app_state`, abre Supabase → SQL Editor y ejecuta `database/reset-app-data.sql`. **Esto borra los registros de todos los módulos del panel** y los deja vacíos; úsalo solo si deseas empezar desde cero. No elimina las tablas.

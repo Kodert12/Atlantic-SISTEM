@@ -1,0 +1,118 @@
+/** Vista: clients-members · solo presentación y eventos. */
+// Vista clients-members · contiene exclusivamente la representación y sus eventos.
+function renderClientsMembers(v) {
+  const arr=db.clients.filter(c=>([c.name,c.doc,c.email,c.phone,c.district].join(' ').toLowerCase().includes(filter.toLowerCase()))&&(!tierFilter||c.tier===tierFilter));
+  const isMember=page==='members';
+  const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
+  const hero=isMember?`<div class="member-hero"><div><div class="eyebrow" style="color:#9dc1ff">ATLANTIC CITY</div><h2>Membresías premium y fidelización</h2><p>Planes, tarifas, pagos, beneficios y vencimientos centralizados en una sola pantalla.</p></div><div class="hero-mark" style="font-size:45px;color:#ffd668">♛</div></div><div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div><div class="notice">Precios y beneficios configurados solo para esta demostración: no corresponden a tarifas oficiales de Atlantic City. Los registros heredados pueden requerir completar fechas y comprobantes.</div>`:'';
+  v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes',isMember?'Precio, vigencia, pago y categoría de cada afiliación.':'Datos de identidad, contacto, residencia y preferencias de atención.',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
+    tierFilter===x?'selected':''
+  }
+  >${
+    x
+  }
+  </option>`).join('')}</select></div>${isMember?table(['Cliente','Categoría','Precio (S/)','Vigencia','Pago','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
+    esc(c.name)
+  }
+  </b><div class="sub">${
+    esc(c.doc)
+  }
+  </div></td><td><span class="tag ${c.tier==='Gold'?'warn':''}">${
+    esc(c.tier||'Sin plan')
+  }
+  </span></td><td><b>${
+    money(memberPrice(c))
+  }
+  </b><div class="sub">Tarifa de demostración</div></td><td>${
+    c.membershipStart?displayDate(c.membershipStart):'Por definir'
+  }
+  <div class="sub">Hasta: ${
+    c.membershipEnd?displayDate(c.membershipEnd):'No configurado'
+  }
+  </div></td><td><span class="tag ${c.paymentStatus==='Pagado'?'':'warn'}">${
+    esc(c.paymentStatus||'Por verificar')
+  }
+  </span><div class="sub">${
+    esc(c.membershipPayment||'Sin registrar')
+  }
+  </div></td><td><span class="tag ${memberStatus(c)==='Activa'?'':'warn'}">${
+    esc(memberStatus(c))
+  }
+  </span></td><td><div class="member-actions"><button class="primary" data-membership="${c.id}">Gestionar plan</button><button class="light" data-edit="${c.id}">Datos</button></div></td></tr>`)):table(['Cliente','Documento','Contacto','Residencia','Membresía','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
+    esc(c.name)
+  }
+  </b><div class="sub">${
+    esc(c.birthDate?displayDate(c.birthDate):'Nacimiento pendiente')
+  }
+  </div></td><td>${
+    esc(c.docType||'DNI')
+  }
+  · ${
+    esc(c.doc)
+  }
+  </td><td>${
+    esc(c.email)
+  }
+  <div class="sub">${
+    esc(c.phone||'Sin teléfono')
+  }
+  </div></td><td>${
+    esc(c.district||'Por completar')
+  }
+  </td><td><span class="tag">${
+    esc(c.tier||'Silver')
+  }
+  </span><div class="sub">${
+    money(memberPrice(c))
+  }
+  </div></td><td><span class="tag ${c.status==='Activo'?'':'bad'}">${
+    esc(c.status||'Activo')
+  }
+  </span></td><td><div class="member-actions"><button class="light" data-edit="${c.id}">Editar ficha</button><button class="light" data-membership="${c.id}">Membresía</button><button class="danger" data-delete="${c.id}">Eliminar</button></div></td></tr>`))}</div>`;
+  $('#new').onclick=()=>openClientForm();
+  $('#export').onclick=()=>exportCSV('clients');
+  $('#search').oninput=e=>{
+    filter=e.target.value;
+    renderPage();
+    $('#search').focus();
+    $('#search').setSelectionRange(filter.length,filter.length)
+  };
+  $('#tier').onchange=e=>{
+    tierFilter=e.target.value;
+    renderPage()
+  };
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openClientForm(+b.dataset.edit));
+  document.querySelectorAll('[data-membership]').forEach(b=>b.onclick=()=>openMemberForm(+b.dataset.membership));
+  document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{
+    let matches=db.clients;
+    if(matches.length===1)return openMemberForm(matches[0].id,b.dataset.plan);
+    const modal=document.createElement('div');
+    modal.className='modal-backdrop';
+    modal.innerHTML=`<div class="modal"><div class="modal-header"><h2>Seleccionar cliente</h2><button class="ghost" id="close">✕</button></div><p class="sub">Elige a quién asignar la membresía ${b.dataset.plan}.</p><div class="field"><label>Cliente registrado</label><select id="client-plan-select">${matches.map(c=>`<option value="${c.id}">${
+      esc(c.name)
+    }
+    · ${
+      esc(c.doc)
+    }
+    </option>`).join('')}</select></div><div class="modal-footer"><button class="primary" id="continue-plan">Continuar</button></div></div>`;
+    document.body.append(modal);
+    modal.querySelector('#close').onclick=()=>modal.remove();
+    modal.querySelector('#continue-plan').onclick=()=>{
+      const id=+modal.querySelector('#client-plan-select').value;
+      modal.remove();
+      openMemberForm(id,b.dataset.plan)
+    }
+  });
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
+    const id=+b.dataset.delete;
+    if(db.visits.some(x=>x.clientId===id)){
+      toast('Cliente con historial: no se puede eliminar');
+      return
+    }
+    if(confirm('¿Eliminar este cliente de la demo?')){
+      db.clients=db.clients.filter(c=>c.id!==id);
+      save();
+      renderPage()
+    }
+  })
+}

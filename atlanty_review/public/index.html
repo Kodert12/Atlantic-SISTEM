@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Atlantic One · gestión de operaciones, clientes y finanzas">
+  <title>Atlantic One </title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+<body>
+  <!--Parte del login con bosstrap -->
+  <main id="login-screen" hidden>
+    <div class="login-wrap d-flex align-items-center justify-content-center p-3">
+      <div class="login-card">
+
+        <div class="text-center text-white mb-4">
+          <div class="brand justify-content-center d-flex align-items-center gap-2 mb-3">
+            <div class="mark" aria-hidden="true">A</div>
+            <div class="text-start">
+              <strong class="d-block">ATLANTIC ONE</strong>
+            </div>
+          </div>
+          <h1 class="h4 fw-semibold p-4 ">Una experiencia extraordinaria comienza con datos.</h1>
+        </div>
+        <section class="card shadow-lg border-0" aria-labelledby="login-title">
+          <div class="card-body p-4">
+            <div class="text-secondary small fw-semibold">BIENVENIDO</div>
+            <h2 id="login-title" class="h3 mb-1 align-items-center  text-center">Iniciar sesión</h2>
+            <form id="login">
+              <div class="mb-3">
+                <label for="username" class="form-label">Usuario</label>
+                <input id="username" name="username" class="form-control" required placeholder="Usuario" maxlength="40" autocomplete="username" >
+              </div>
+              <div class="mb-3">
+                <label for="password" class="form-label">Contraseña</label>
+                <input id="password" name="password" class="form-control" required type="password" placeholder="Contraseña"   autocomplete="current-password">
+              </div>
+              <button type="submit" class="btn btn-primary w-100 primary login-submit">Ingresar al sistema →</button>
+            </form>
+          </div>
+        </section>
+
+        <p class="text-center text-white-50 small mt-3 mb-0">Atlantic City · Casino ERP </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- 2. ESTRUCTURA PRINCIPAL: menú, encabezado y contenido de los módulos. -->
+  <div id="system-screen" class="layout" hidden>
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">A</div>
+        <div><strong>ATLANTIC</strong><small>CASINO OPERATIONS</small></div>
+      </div>
+      <div class="section-label">MENÚ PRINCIPAL</div>
+      <nav id="main-navigation" aria-label="Módulos del sistema">
+        <button type="button" data-route="dashboard"><span class="symbol">◫</span><span class="navlabel">Dashboard</span></button>
+        <button type="button" data-route="clients"><span class="symbol">♙</span><span class="navlabel">Clientes</span></button>
+        <button type="button" data-route="members"><span class="symbol">♛</span><span class="navlabel">Membresías</span></button>
+        <button type="button" data-route="visits"><span class="symbol">◷</span><span class="navlabel">Visitas y juegos</span></button>
+        <button type="button" data-route="finance"><span class="symbol">▤</span><span class="navlabel">Caja y finanzas</span></button>
+        <button type="button" data-route="promos"><span class="symbol">◆</span><span class="navlabel">Promociones</span></button>
+        <button type="button" data-route="incidents"><span class="symbol">☏</span><span class="navlabel">Incidencias</span></button>
+        <button type="button" data-route="reports"><span class="symbol">▥</span><span class="navlabel">Reportes</span></button>
+        <button type="button" data-route="settings"><span class="symbol">⚙</span><span class="navlabel">Configuración</span></button>
+      </nav>
+      <div class="side-bottom"><b>Casino CRM</b><div>Datos sincronizados · Supabase</div></div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <div class="breadcrumbs" id="current-breadcrumb">Atlantic One / Dashboard</div>
+          <b>Centro de control del casino</b>
+        </div>
+        <div class="topbar-right d-flex align-items-center gap-3">
+          <div class="session-person"><b id="current-user">Administrador</b><div class="sub">BIENVENIDO</div></div>
+          <div class="avatar" aria-hidden="true">AC</div>
+          <button type="button" class="light btn btn-outline-secondary btn-sm" id="logout" title="Salir">Salir</button>
+        </div>
+      </header>
+      <main class="content" id="main-content">
+        <!-- JavaScript genera aquí tablas y tarjetas usando los datos del módulo que estan en JS -->
+        <section id="view" aria-live="polite"></section>
+        <footer class="footer text-center text-secondary small mt-4">ATLANTIC ONE © 2026</footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- 3. ARCHIVOS JS: datos, componentes, módulos y vistas. -->
+  <!-- Bootstrap JS (modales, dropdowns, etc.) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Dependencias cargadas en orden: utilidades → dominio → vistas → inicio. -->
+  <script defer src="./assets/js/shared/date.js"></script>
+  <script defer src="./assets/js/core.js"></script>
+  <script defer src="./assets/js/shared/game-catalog.js"></script>
+  <script defer src="./assets/js/shared/feedback.js"></script>
+  <script defer src="./assets/js/ui-helpers.js"></script>
+  <script defer src="./assets/js/promotions.js"></script>
+  <script defer src="./assets/js/memberships.js"></script>
+  <script defer src="./assets/js/finance.js"></script>
+  <script defer src="./assets/js/customer-service.js"></script>
+  <script defer src="./assets/js/memberships/pricing.js"></script>
+  <script defer src="./assets/js/clients/client-form.js"></script>
+  <script defer src="./assets/js/memberships/membership-form.js"></script>
+  <script defer src="./assets/js/finance/metrics.js"></script>
+  <script defer src="./assets/js/finance/visit-form.js"></script>
+  <script defer src="./assets/js/finance/visits-export.js"></script>
+  <script defer src="./assets/js/finance/reports-export.js"></script>
+  <script defer src="./assets/js/promotions/eligibility.js"></script>
+  <script defer src="./assets/js/promotions/campaign-form.js"></script>
+  <script defer src="./assets/js/promotions/campaign-details.js"></script>
+  <script defer src="./assets/js/promotions/redemptions.js"></script>
+  <script defer src="./assets/js/promotions/export.js"></script>
+  <script defer src="./assets/js/promotions/campaign-list.js"></script>
+  <script defer src="./assets/js/incidents/contacts.js"></script>
+  <script defer src="./assets/js/incidents/details.js"></script>
+  <script defer src="./assets/js/incidents/form.js"></script>
+  <script defer src="./assets/js/shared/forms.js"></script>
+  <script defer src="./assets/js/views/dashboard.js"></script>
+  <script defer src="./assets/js/views/visits.js"></script>
+  <script defer src="./assets/js/views/finance.js"></script>
+  <script defer src="./assets/js/views/clients-members.js"></script>
+  <script defer src="./assets/js/views/promos.js"></script>
+  <script defer src="./assets/js/views/incidents.js"></script>
+  <script defer src="./assets/js/views/reports.js"></script>
+  <script defer src="./assets/js/views/settings.js"></script>
+  <script defer src="./assets/js/page-router.js"></script>
+  <script defer src="./assets/js/app-shell.js"></script>
+</body>
+</html>
