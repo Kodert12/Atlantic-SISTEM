@@ -1,0 +1,69 @@
+/* Atlantic One · corrección de modales.
+   La app crea ventanas con las clases "modal-backdrop" y "modal", que Bootstrap
+   también usa y por defecto OCULTA (.modal { display: none }).
+   Este archivo se carga DESPUÉS de styles.css y vuelve a mostrarlas. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  opacity: 1;
+  z-index: 2000;
+  background: rgba(15, 23, 42, .62);
+}
+
+.modal-backdrop > .modal {
+  display: block;
+  position: relative;
+  inset: auto;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  width: min(760px, 100%);
+  height: auto;
+  max-height: none;
+  margin: auto;
+  padding: 22px;
+  overflow: visible;
+  color: #0f172a;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+}
+
+.modal-backdrop > .modal.wide,
+.modal-backdrop > .modal.promo-wide-modal {
+  width: min(920px, 100%);
+}
+
+.modal-backdrop .modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.modal-backdrop .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 0 0;
+  border-top: 0;
+}
+
+/* Los avisos (toast) también chocan con Bootstrap, que oculta .toast
+   hasta que tenga la clase "show". Aquí se muestran siempre y por encima de los modales. */
+.toast:not(.show) {
+  display: block;
+}
+.toast {
+  z-index: 3000;
+}
