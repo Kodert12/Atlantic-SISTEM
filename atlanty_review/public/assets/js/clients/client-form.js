@@ -20,7 +20,7 @@ function openClientForm(id){
   overlay.onclick=e=>{
     if(e.target===overlay)close()
   };
-  overlay.querySelector('#client-form').onsubmit=e=>{
+  overlay.querySelector('#client-form').onsubmit=async e=>{
     e.preventDefault();
     const d=Object.fromEntries(new FormData(e.target).entries());
     d.marketingConsent=e.target.elements.marketingConsent.checked;
@@ -47,7 +47,10 @@ function openClientForm(id){
         ...d,id:Math.max(0,...db.clients.map(x=>x.id))+1,tier:'Silver',membershipStatus:'Pendiente de pago',paymentStatus:'Pendiente',membershipPrice:MEMBER_PLANS.Silver.price
       })
     }
-    save();
+    const submit=e.submitter;
+    if(submit){submit.disabled=true;submit.textContent='Guardando...';}
+    const saved=await save();
+    if(!saved){if(submit){submit.disabled=false;submit.textContent=id?'Guardar cambios':'Registrar cliente';}return;}
     close();
     renderPage();
     toast(id?'Cliente actualizado':'Cliente registrado. Asigna su membresía desde el módulo de fidelización')

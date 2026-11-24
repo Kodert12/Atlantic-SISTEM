@@ -59,7 +59,7 @@ function openPromoForm(id){
   ['segment','unitCost','limit','budget'].forEach(k=>form.elements[k].addEventListener('input',preview));
   preview();
   ov.querySelector('[data-cancel]').onclick=()=>ov.remove();
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault();
     let d=Object.fromEntries(new FormData(form).entries());
     d.name=d.name.trim();
@@ -95,7 +95,10 @@ function openPromoForm(id){
     else db.promos.push({
       ...d,id:Math.max(0,...db.promos.map(p=>p.id))+1,claims:[]
     });
-    save();
+    const submit=e.submitter;
+    if(submit){submit.disabled=true;submit.textContent='Guardando...';}
+    const saved=await save();
+    if(!saved){if(submit){submit.disabled=false;submit.textContent=id?'Guardar cambios':'Crear campaña';}return;}
     ov.remove();
     renderPage();
     toast(id?'Campaña actualizada':'Campaña creada')

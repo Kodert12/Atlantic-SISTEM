@@ -24,8 +24,9 @@ function save(){
   saveQueue=saveQueue.then(async()=>{
     const response=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:snapshot});
     if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'No se pudo guardar en la nube.');}
-    return response.json();
-  }).catch(error=>{console.error(error);if(typeof toast==='function')toast(error.message||'Error al sincronizar con Supabase');});
+    await response.json().catch(()=>({}));
+    return true;
+  }).catch(error=>{console.error('Error al guardar en Supabase:', error);if(typeof toast==='function')toast(error.message||'Error al sincronizar con Supabase');return false;});
   return saveQueue;
 }
 let db=emptyState(),financeDate=dateOffset(0),user='',page='dashboard',filter='',tierFilter='',gameFilter='',incidentStatusFilter='';
