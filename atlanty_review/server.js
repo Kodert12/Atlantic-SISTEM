@@ -15,6 +15,25 @@ const cookieName = 'atlanty_session';
 const sessionSecret = process.env.SESSION_SECRET || (!isProduction ? 'local-development-secret-change-me' : '');
 const adminUsername = process.env.ADMIN_USERNAME || '';
 const adminPassword = process.env.ADMIN_PASSWORD || '';
+const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const supabaseKey = process.env.SUPABASE_ANON_KEY || '';
+
+/* Verifica correo y clave contra Supabase Auth (devuelve true/false). */
+async function supabaseSignIn(email, password) {
+  if (!supabaseUrl || !supabaseKey) return false;
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(10000)
+    });
+    return r.ok;
+  } catch (error) {
+    console.error('Error con Supabase Auth:', error.message);
+    return false;
+  }
+}
 
 /* ---------- Roles y permisos ----------
    'r'  = solo ver
@@ -149,7 +168,13 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       name = cleanUsername(rawUsername);
       const { rows } = await pool.query(
         'SELECT password_hash, role FROM public.atlanty_users WHERE username = $1 AND active', [name]);
-      if (rows[0] && ROLES[rows[0].role] && verifyPassword(password, rows[0].password_hash)) role = rows[0].role;
+      const u = rows[0];
+      if (u && ROLES[u.role]) {
+        // Clave local (si existe) o, si el usuario es un correo, Supabase Auth.
+        const ok = verifyPassword(password, u.password_hash)
+          || (name.includes('@') && await supabaseSignIn(name, password));
+        if (ok) role = u.role;
+      }
     } catch (error) { console.error('Error en login:', error.message); }
   }
 
