@@ -54,6 +54,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false }));
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false,
+  skipSuccessfulRequests: true, // solo cuentan los intentos fallidos
   message: { error: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }
 });
 
@@ -235,28 +236,50 @@ app.post('/api/login', loginLimiter, async (req, res) => {
   const password = String(body.password || '');
   let role = null;
   let name = rawUsername.trim();
+  let reason = 'faltan usuario o contraseña';
 
   // 1) Administrador definido en las variables de entorno de Render
   if (adminUsername && adminPassword && safeEqual(rawUsername, adminUsername) && safeEqual(password, adminPassword)) {
     role = 'admin';
     name = adminUsername;
-  } else if (pool && name) {
+  } else if (!pool) {
+    reason = 'no hay conexión a la base de datos (falta DATABASE_URL) y no coincide con ADMIN_USERNAME / ADMIN_PASSWORD';
+  } else if (name) {
     // 2) Usuarios guardados en la base de datos
     try {
       name = cleanUsername(rawUsername);
       const { rows } = await pool.query(
-        'SELECT password_hash, role FROM public.atlanty_users WHERE username = $1 AND active', [name]);
+        'SELECT password_hash, role, active FROM public.atlanty_users WHERE username = $1', [name]);
       const u = rows[0];
-      if (u && ROLES[u.role]) {
-        // Clave local (si existe) o, si el usuario es un correo, Supabase Auth.
-        const ok = verifyPassword(password, u.password_hash)
-          || (name.includes('@') && await supabaseSignIn(name, password));
-        if (ok) role = u.role;
+      if (!u) {
+        reason = adminUsername && name === adminUsername.toLowerCase()
+          ? 'es el usuario de ADMIN_USERNAME pero la contraseña no coincide con ADMIN_PASSWORD'
+          : 'el usuario no existe en atlanty_users';
+      } else if (!u.active) {
+        reason = 'el usuario está desactivado (active = false)';
+      } else if (!ROLES[u.role]) {
+        reason = `el rol "${u.role}" no es válido (usa admin, caja, seguridad o marketing)`;
+      } else if (verifyPassword(password, u.password_hash)) {
+        role = u.role;
+      } else if (name.includes('@') && await supabaseSignIn(name, password)) {
+        // Si el usuario es un correo, también se acepta la clave de Supabase Auth.
+        role = u.role;
+      } else {
+        reason = /^[0-9a-f]{32}:[0-9a-f]{128}$/i.test(String(u.password_hash))
+          ? 'la contraseña no coincide'
+          : 'el hash guardado no tiene el formato salt:hash (¿se creó con bcrypt u otro método?)';
       }
-    } catch (error) { console.error('Error en login:', error.message); }
+    } catch (error) {
+      reason = `error de base de datos: ${error.message}`;
+      console.error('Error en login:', error.message);
+    }
   }
 
-  if (!role) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  if (!role) {
+    // El motivo real solo se ve en los logs del servidor; al navegador siempre le llega el mismo mensaje.
+    console.warn(`Login rechazado para ${JSON.stringify(name.slice(0, 50))}: ${reason}`);
+    return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  }
   res.cookie(cookieName, signSession(name, role), {
     httpOnly: true, secure: isProduction, sameSite: 'strict', path: '/', maxAge: 12 * 60 * 60 * 1000
   });
