@@ -1,6 +1,5 @@
 /** Atlantic One · promotions/campaign-form.js
- * Funciones de una sola responsabilidad. Demo local.
- */
+*/
 
 // promoModal — campaign-form.js
 function promoModal(title,eyebrow,contents){

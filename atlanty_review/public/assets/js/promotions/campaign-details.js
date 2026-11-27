@@ -1,6 +1,4 @@
-/** Atlantic One · promotions/campaign-details.js
- * Funciones de una sola responsabilidad. Demo local.
- */
+/** Atlantic One · promotions/campaign-details.js*/
 
 // openPromoDetail — campaign-details.js
 function openPromoDetail(id){
