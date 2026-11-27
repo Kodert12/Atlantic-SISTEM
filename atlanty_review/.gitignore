@@ -6,4 +6,3 @@ node_modules/
 .vscode/
 database
 render.yml
-!.env.example

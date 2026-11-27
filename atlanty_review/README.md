@@ -54,3 +54,12 @@ Ejecuta `npm test` para las pruebas del proyecto. Después del despliegue, verif
 La versión actual inicia con clientes, membresías, visitas, promociones, incidencias y movimientos vacíos. No carga ni importa datos desde `localStorage`; Supabase es la única fuente de datos.
 
 Si anteriormente guardaste registros de prueba en la tabla `atlanty_app_state`, abre Supabase → SQL Editor y ejecuta `database/reset-app-data.sql`. **Esto borra los registros de todos los módulos del panel** y los deja vacíos; úsalo solo si deseas empezar desde cero. No elimina las tablas.
+
+## Supabase: almacenamiento en tablas individuales
+
+1. En Supabase abre **SQL Editor** y ejecuta todo `database/schema.sql`. El script crea las tablas relacionales y copia los registros existentes desde `atlanty_app_state` sin borrar el respaldo JSONB.
+2. En Render conserva `DATABASE_URL` y `SESSION_SECRET`. No publiques contraseñas ni claves privadas.
+3. Sube el proyecto actualizado a GitHub y espera el despliegue de Render.
+4. Comprueba `https://TU-DOMINIO/api/health`: debe responder `status: ok`, `database: connected` y `schema: ready`.
+
+Los registros se guardan en `clients`, `promotions`, `incidents`, `customer_visits` y `financial_movements`. La columna `payload` conserva todos los campos que utiliza la interfaz y `app_id` relaciona cada registro con su identificador del frontend. `atlanty_app_state` se conserva como respaldo histórico.

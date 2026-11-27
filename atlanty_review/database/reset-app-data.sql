@@ -1,9 +1,4 @@
--- Atlanty: dejar todos los módulos vacíos en Supabase.
--- EJECUTAR SOLO SI QUIERES BORRAR los registros actualmente guardados en el panel.
--- Esta operación no elimina tablas ni usuarios; vacía clientes, promociones,
--- incidencias, visitas y movimientos dentro del estado de la aplicación.
-
-insert into public.atlanty_app_state (id, state, updated_at)
-values (1, '{"clients":[],"promos":[],"incidents":[],"visits":[],"transactions":[]}'::jsonb, now())
-on conflict (id) do update
-set state = excluded.state, updated_at = now();
+-- SOLO PARA PRUEBAS: elimina los registros operativos de las tablas nuevas.
+-- No ejecutar si necesitas conservar clientes, visitas, promociones, incidencias o movimientos.
+-- No elimina usuarios ni el respaldo JSONB histórico.
+TRUNCATE TABLE public.customer_visits, public.financial_movements, public.incidents, public.promotions, public.clients RESTART IDENTITY;

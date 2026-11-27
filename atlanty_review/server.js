@@ -63,30 +63,22 @@ const pool = process.env.DATABASE_URL ? new Pool({
   max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000
 }) : null;
 
-/* Crea las tablas si no existen (no borra nada). */
+/* Prepara autenticación y respaldo. Las tablas de módulos se crean con database/schema.sql. */
 async function ensureSchema() {
   if (!pool) return;
   try {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS public.atlanty_app_state (
-        id integer PRIMARY KEY,
-        state jsonb NOT NULL DEFAULT '{}'::jsonb,
+        id integer PRIMARY KEY, state jsonb NOT NULL DEFAULT '{}'::jsonb,
         updated_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE IF NOT EXISTS public.atlanty_users (
-        id serial PRIMARY KEY,
-        username text UNIQUE NOT NULL,
-        password_hash text NOT NULL,
-        role text NOT NULL,
-        active boolean NOT NULL DEFAULT true,
-        created_at timestamptz NOT NULL DEFAULT now()
+        id serial PRIMARY KEY, username text UNIQUE NOT NULL, password_hash text NOT NULL,
+        role text NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now()
       );
-      INSERT INTO public.atlanty_app_state (id, state)
-      VALUES (1, '{\"clients\":[],\"promos\":[],\"incidents\":[],\"visits\":[],\"transactions\":[]}'::jsonb)
-      ON CONFLICT (id) DO NOTHING;
     `);
   } catch (error) {
-    console.error('No se pudo preparar el esquema:', error.message);
+    console.error('No se pudo preparar autenticación:', error.message);
   }
 }
 
@@ -149,19 +141,11 @@ const cleanUsername = value => String(value || '').trim().toLowerCase();
 app.get('/api/health', async (_req, res) => {
   if (!pool) return res.status(503).json({ status: 'degraded', database: 'unconfigured' });
   try {
-    const { rows } = await pool.query(`
-      SELECT to_regclass('public.atlanty_app_state') AS state_table,
-             to_regclass('public.atlanty_users') AS users_table
-    `);
-    if (!rows[0]?.state_table || !rows[0]?.users_table) {
-      return res.status(503).json({ status: 'degraded', database: 'connected', schema: 'incomplete' });
-    }
-    await pool.query('SELECT state FROM public.atlanty_app_state WHERE id = 1');
+    const { rows } = await pool.query(`SELECT to_regclass('public.clients') AS clients, to_regclass('public.promotions') AS promotions, to_regclass('public.incidents') AS incidents, to_regclass('public.customer_visits') AS visits, to_regclass('public.financial_movements') AS movements`);
+    const schemaReady = Object.values(rows[0] || {}).every(Boolean);
+    if (!schemaReady) return res.status(503).json({ status: 'degraded', database: 'connected', schema: 'missing_tables' });
     res.json({ status: 'ok', database: 'connected', schema: 'ready' });
-  } catch (error) {
-    console.error('Health check de base de datos:', error.message);
-    res.status(503).json({ status: 'degraded', database: 'unavailable' });
-  }
+  } catch (_error) { res.status(503).json({ status: 'degraded', database: 'unavailable' }); }
 });
 
 /* ---------- Sesión ---------- */
@@ -205,54 +189,79 @@ app.post('/api/logout', (_req, res) => {
   res.status(204).end();
 });
 
-/* ---------- Datos (filtrados por permisos) ---------- */
+/* ---------- Persistencia por tablas (filtrada por permisos) ---------- */
+const TABLES = {
+  clients: 'clients', promos: 'promotions', incidents: 'incidents',
+  visits: 'customer_visits', transactions: 'financial_movements'
+};
+const asNumberId = value => /^\d+$/.test(String(value)) ? Number(value) : String(value);
+function payloadFromRow(row) {
+  if (row.payload && typeof row.payload === 'object') return { ...row.payload, id: asNumberId(row.app_id || row.id) };
+  // Compatibilidad con filas creadas directamente en las tablas antes de esta versión.
+  return { id: asNumberId(row.app_id || row.id), ...(row.name ? { name: row.name } : {}), ...(row.doc ? { doc: row.doc } : {}), ...(row.type ? { type: row.type } : {}) };
+}
+async function readCollection(client, key) {
+  const table = TABLES[key];
+  const { rows } = await client.query(`SELECT id, app_id, payload FROM public.${table} ORDER BY id`);
+  return rows.map(payloadFromRow);
+}
+async function writeCollection(client, key, records) {
+  const table = TABLES[key];
+  const ids = records.map((r, i) => String(r.id ?? `legacy-${i + 1}`));
+  // Se sincroniza solo el módulo editable por el usuario. Los registros ajenos
+  // a esta aplicación (app_id NULL) nunca se eliminan.
+  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))`, [ids]);
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i] || {};
+    const appId = ids[i];
+    const payload = JSON.stringify({ ...r, id: asNumberId(appId) });
+    if (key === 'clients') {
+      const doc = String(r.doc || `ATLANTY-${appId}`);
+      await client.query(`INSERT INTO public.clients (app_id,payload,name,doc,email,phone,doc_type,birth_date,nationality,gender,address,district,occupation,contact_preference,client_notes,marketing_consent,membership_price,membership_start,membership_end,membership_status,payment_status,membership_payment,membership_paid_at,membership_reference,tier,status,visits,updated_at)
+        VALUES ($1,$2::jsonb,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,now())
+        ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO UPDATE SET payload=EXCLUDED.payload,name=EXCLUDED.name,doc=EXCLUDED.doc,email=EXCLUDED.email,phone=EXCLUDED.phone,doc_type=EXCLUDED.doc_type,birth_date=EXCLUDED.birth_date,nationality=EXCLUDED.nationality,gender=EXCLUDED.gender,address=EXCLUDED.address,district=EXCLUDED.district,occupation=EXCLUDED.occupation,contact_preference=EXCLUDED.contact_preference,client_notes=EXCLUDED.client_notes,marketing_consent=EXCLUDED.marketing_consent,membership_price=EXCLUDED.membership_price,membership_start=EXCLUDED.membership_start,membership_end=EXCLUDED.membership_end,membership_status=EXCLUDED.membership_status,payment_status=EXCLUDED.payment_status,membership_payment=EXCLUDED.membership_payment,membership_paid_at=EXCLUDED.membership_paid_at,membership_reference=EXCLUDED.membership_reference,tier=EXCLUDED.tier,status=EXCLUDED.status,visits=EXCLUDED.visits,updated_at=now()`,
+        [appId,payload,String(r.name||'Cliente'),doc,r.email||null,r.phone||null,r.docType||null,r.birthDate||null,r.nationality||null,r.gender||null,r.address||null,r.district||null,r.occupation||null,r.contactPreference||null,r.clientNotes||null,!!r.marketingConsent,r.membershipPrice??null,r.membershipStart||null,r.membershipEnd||null,r.membershipStatus||null,r.paymentStatus||null,r.membershipPayment||null,r.membershipPaidAt||null,r.membershipReference||null,r.tier||'Silver',r.status||'Activo',Number(r.visits||0)]);
+    } else if (key === 'promos') {
+      await client.query(`INSERT INTO public.promotions (app_id,payload,name,segment,discount,start_date,end_date,status) VALUES ($1,$2::jsonb,$3,$4,$5,$6,$7,$8) ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO UPDATE SET payload=EXCLUDED.payload,name=EXCLUDED.name,segment=EXCLUDED.segment,discount=EXCLUDED.discount,start_date=EXCLUDED.start_date,end_date=EXCLUDED.end_date,status=EXCLUDED.status`, [appId,payload,String(r.name||'Promoción'),r.segment||null,r.discount||null,r.start||null,r.end||null,r.status||'Borrador']);
+    } else if (key === 'incidents') {
+      await client.query(`INSERT INTO public.incidents (app_id,payload,client_name,type,detail,owner,status) VALUES ($1,$2::jsonb,$3,$4,$5,$6,$7) ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO UPDATE SET payload=EXCLUDED.payload,client_name=EXCLUDED.client_name,type=EXCLUDED.type,detail=EXCLUDED.detail,owner=EXCLUDED.owner,status=EXCLUDED.status`, [appId,payload,r.client||null,String(r.type||'Consulta'),r.detail||null,r.owner||null,r.status||'Pendiente']);
+    } else if (key === 'visits') {
+      await client.query(`INSERT INTO public.customer_visits (app_id,payload,client_id,visit_date,visit_time,game,payment,chip_buyin,chip_cashout,service_sales,notes) VALUES ($1,$2::jsonb,(SELECT id FROM public.clients WHERE app_id=$11),$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO UPDATE SET payload=EXCLUDED.payload,client_id=EXCLUDED.client_id,visit_date=EXCLUDED.visit_date,visit_time=EXCLUDED.visit_time,game=EXCLUDED.game,payment=EXCLUDED.payment,chip_buyin=EXCLUDED.chip_buyin,chip_cashout=EXCLUDED.chip_cashout,service_sales=EXCLUDED.service_sales,notes=EXCLUDED.notes`, [appId,payload,r.date||null,r.time||null,r.game||null,r.payment||null,Number(r.buyin||0),Number(r.cashout||0),Number(r.services||0),r.notes||null,String(r.clientId ?? '')]);
+    } else {
+      await client.query(`INSERT INTO public.financial_movements (app_id,payload,movement_date,type,category,amount,description) VALUES ($1,$2::jsonb,$3,$4,$5,$6,$7) ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO UPDATE SET payload=EXCLUDED.payload,movement_date=EXCLUDED.movement_date,type=EXCLUDED.type,category=EXCLUDED.category,amount=EXCLUDED.amount,description=EXCLUDED.description`, [appId,payload,r.date||null,r.type==='income'?'income':'expense',r.category||null,Number(r.amount||0),r.description||null]);
+    }
+  }
+}
 app.get('/api/state', requireAuth, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'La base de datos no está configurada.' });
+  const client = await pool.connect();
   try {
-    const { rows } = await pool.query('SELECT state FROM public.atlanty_app_state WHERE id = 1');
-    const full = rows[0]?.state || emptyState();
-    // Los módulos sin permiso se devuelven vacíos para no romper el frontend actual.
-    res.json(Object.fromEntries(COLLECTIONS.map(k => [k, req.permissions[k] && Array.isArray(full[k]) ? full[k] : []])));
+    const result = {};
+    for (const key of COLLECTIONS) result[key] = req.permissions[key] ? await readCollection(client,key) : [];
+    res.json(result);
   } catch (error) {
     console.error('No se pudo leer el estado:', error.message);
-    res.status(500).json({ error: 'No se pudieron cargar los datos de Supabase.' });
-  }
+    res.status(500).json({ error: 'No se pudieron cargar los datos de las tablas de Supabase.' });
+  } finally { client.release(); }
 });
-
 app.put('/api/state', requireAuth, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'La base de datos no está configurada.' });
   const state = req.body;
-  if (!state || typeof state !== 'object' || Array.isArray(state)) {
-    return res.status(400).json({ error: 'Formato de datos inválido.' });
-  }
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return res.status(400).json({ error: 'Formato de datos inválido.' });
   const editable = COLLECTIONS.filter(k => req.permissions[k] === 'rw');
   if (!editable.length) return res.status(403).json({ error: 'No tienes permiso para guardar cambios.' });
-  if (editable.some(k => state[k] !== undefined && !Array.isArray(state[k]))) {
-    return res.status(400).json({ error: 'Formato de datos inválido.' });
-  }
-
+  if (editable.some(k => state[k] !== undefined && !Array.isArray(state[k]))) return res.status(400).json({ error: 'Formato de datos inválido.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    // Asegura que la fila exista y la bloquea mientras se fusionan los cambios.
-    await client.query(`INSERT INTO public.atlanty_app_state (id, state) VALUES (1, '{}'::jsonb) ON CONFLICT (id) DO NOTHING`);
-    const { rows } = await client.query('SELECT state FROM public.atlanty_app_state WHERE id = 1 FOR UPDATE');
-    const current = rows[0]?.state || {};
-    // Solo se reemplazan los módulos donde el usuario tiene 'rw'; el resto se conserva.
-    const merged = Object.fromEntries(COLLECTIONS.map(k => [
-      k,
-      editable.includes(k) && Array.isArray(state[k]) ? state[k] : (Array.isArray(current[k]) ? current[k] : [])
-    ]));
-    await client.query('UPDATE public.atlanty_app_state SET state = $1::jsonb, updated_at = now() WHERE id = 1', [JSON.stringify(merged)]);
+    for (const key of editable) if (Array.isArray(state[key])) await writeCollection(client,key,state[key]);
     await client.query('COMMIT');
-    res.json({ saved: true, updatedAt: new Date().toISOString() });
+    res.json({ saved: true, storage: 'tables', updatedAt: new Date().toISOString() });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
-    console.error('No se pudo guardar el estado:', error.message);
-    res.status(500).json({ error: 'No se pudieron guardar los datos en Supabase.' });
-  } finally {
-    client.release();
-  }
+    console.error('No se pudo guardar en tablas:', error.message);
+    res.status(500).json({ error: 'No se pudieron guardar los datos en las tablas de Supabase.' });
+  } finally { client.release(); }
 });
 
 /* ---------- Administración de usuarios (solo módulo 'users') ---------- */
