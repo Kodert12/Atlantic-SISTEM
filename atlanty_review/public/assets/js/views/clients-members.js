@@ -23,7 +23,7 @@ function renderClientsMembers(v) {
   </span></td><td><b>${
     money(memberPrice(c))
   }
-  </b><div class="sub">Tarifa de demostración</div></td><td>${
+  </b><div class="sub">Tarifa </div></td><td>${
     c.membershipStart?displayDate(c.membershipStart):'Por definir'
   }
   <div class="sub">Hasta: ${

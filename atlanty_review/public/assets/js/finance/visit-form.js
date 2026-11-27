@@ -7,7 +7,7 @@ function openFinancialForm(type,id){
   const obj=db[type].find(x=>x.id===id)||{
   },vis=type==='visits',overlay=document.createElement('div');
   overlay.className='modal-backdrop';
-  overlay.innerHTML=`<div class="modal"><div class="modal-header"><div><div class="eyebrow">ATLANTIC ONE · ${vis?'OPERACIONES DE SALA':'FINANZAS'}</div><h2>${id?'Editar':'Registrar'} ${vis?'visita y juego':'movimiento financiero'}</h2></div><button class="ghost" id="close">✕</button></div><form id="fin-form"><div class="form-grid">${vis?`<div class="field full"><label>Cliente *</label><select name="clientId" required>${
+  overlay.innerHTML=`<div class="modal"><div class="modal-header"><div><div class="eyebrow">ATLANTIC CITY · ${vis?'OPERACIONES DE SALA':'FINANZAS'}</div><h2>${id?'Editar':'Registrar'} ${vis?'visita y juego':'movimiento financiero'}</h2></div><button class="ghost" id="close">✕</button></div><form id="fin-form"><div class="form-grid">${vis?`<div class="field full"><label>Cliente *</label><select name="clientId" required>${
     db.clients.map(c=>`<option value="${c.id}" ${Number(obj.clientId)===c.id?'selected':''}>${esc(c.name)} · ${esc(c.doc)}</option>`).join('')
   }
   </select></div>`:''}<div class="field"><label>Fecha *</label><input type="date" name="date" required value="${esc(obj.date||financeDate)}"></div>${vis?`<div class="field"><label>Hora *</label><input type="time" name="time" required value="${esc(obj.time||'12:00')}"></div><div class="field"><label>Juego del casino *</label><select name="game" required>${
