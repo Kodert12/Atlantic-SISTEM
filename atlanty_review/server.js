@@ -81,6 +81,9 @@ async function ensureSchema() {
         active boolean NOT NULL DEFAULT true,
         created_at timestamptz NOT NULL DEFAULT now()
       );
+      INSERT INTO public.atlanty_app_state (id, state)
+      VALUES (1, '{\"clients\":[],\"promos\":[],\"incidents\":[],\"visits\":[],\"transactions\":[]}'::jsonb)
+      ON CONFLICT (id) DO NOTHING;
     `);
   } catch (error) {
     console.error('No se pudo preparar el esquema:', error.message);
@@ -145,8 +148,20 @@ const cleanUsername = value => String(value || '').trim().toLowerCase();
 /* ---------- Salud ---------- */
 app.get('/api/health', async (_req, res) => {
   if (!pool) return res.status(503).json({ status: 'degraded', database: 'unconfigured' });
-  try { await pool.query('SELECT 1'); res.json({ status: 'ok', database: 'connected' }); }
-  catch (_error) { res.status(503).json({ status: 'degraded', database: 'unavailable' }); }
+  try {
+    const { rows } = await pool.query(`
+      SELECT to_regclass('public.atlanty_app_state') AS state_table,
+             to_regclass('public.atlanty_users') AS users_table
+    `);
+    if (!rows[0]?.state_table || !rows[0]?.users_table) {
+      return res.status(503).json({ status: 'degraded', database: 'connected', schema: 'incomplete' });
+    }
+    await pool.query('SELECT state FROM public.atlanty_app_state WHERE id = 1');
+    res.json({ status: 'ok', database: 'connected', schema: 'ready' });
+  } catch (error) {
+    console.error('Health check de base de datos:', error.message);
+    res.status(503).json({ status: 'degraded', database: 'unavailable' });
+  }
 });
 
 /* ---------- Sesión ---------- */
