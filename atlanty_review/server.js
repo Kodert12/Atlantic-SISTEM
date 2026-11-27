@@ -142,6 +142,84 @@ function requireModule(moduleName, level = 'r') {
 const emptyState = () => ({ clients: [], promos: [], incidents: [], visits: [], transactions: [] });
 const cleanUsername = value => String(value || '').trim().toLowerCase();
 
+/* ---------- Copia de clientes a la tabla public.clients ----------
+   La web guarda todo su estado en atlanty_app_state (un JSON). Cada vez que se guardan
+   cambios en clientes, esta función además refleja esos clientes en la tabla real
+   public.clients, para que se vean en el Table Editor de Supabase.
+   - Solo escribe las columnas que la tabla realmente tiene (las lee de information_schema).
+   - Busca cada cliente por "doc" (documento): si existe lo actualiza, si no lo inserta.
+   - Si un cliente se elimina en la web, también se elimina de la tabla.
+   - Usa SAVEPOINT: si falla un cliente, se registra el error en los logs y el guardado
+     principal de la web NO se pierde. */
+const CLIENT_SKIP_COLUMNS = new Set(['id', 'created_at', 'updated_at']);
+const toCamel = text => text.replace(/_([a-z])/g, (_m, c) => c.toUpperCase());
+let clientColumnsCache = null;
+
+async function getClientColumns(db) {
+  if (clientColumnsCache) return clientColumnsCache;
+  const { rows } = await db.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'clients'`);
+  const columns = rows.map(r => r.column_name).filter(c => !CLIENT_SKIP_COLUMNS.has(c));
+  if (columns.length) clientColumnsCache = columns;
+  return columns;
+}
+
+function clientValues(source, columns) {
+  const out = {};
+  for (const col of columns) {
+    let value = source[col] !== undefined ? source[col] : source[toCamel(col)];
+    if (value === undefined) continue;
+    if (value === '') value = null;
+    if (value !== null && typeof value === 'object') value = JSON.stringify(value);
+    out[col] = value;
+  }
+  return out;
+}
+
+async function attempt(db, label, task) {
+  await db.query('SAVEPOINT mirror_step');
+  try {
+    await task();
+    await db.query('RELEASE SAVEPOINT mirror_step');
+  } catch (error) {
+    await db.query('ROLLBACK TO SAVEPOINT mirror_step').catch(() => {});
+    console.error(`No se pudo copiar ${label} a public.clients:`, error.message);
+  }
+}
+
+async function mirrorClients(db, previous, next) {
+  const columns = await getClientColumns(db);
+  if (!columns.includes('doc') || !columns.includes('name')) return; // la tabla no existe o es distinta
+  const keptDocs = new Set();
+
+  for (const item of next) {
+    const values = clientValues(item || {}, columns);
+    if (values.doc === undefined || values.doc === null) continue; // "doc" es obligatorio
+    const doc = String(values.doc);
+    keptDocs.add(doc);
+    await attempt(db, `el cliente ${doc}`, async () => {
+      const keys = Object.keys(values);
+      const sets = keys.map((k, i) => `"${k}" = $${i + 1}`).join(', ');
+      const updated = await db.query(
+        `UPDATE public.clients SET ${sets} WHERE doc = $${keys.length + 1}`,
+        [...keys.map(k => values[k]), doc]);
+      if (!updated.rowCount) {
+        const names = keys.map(k => `"${k}"`).join(', ');
+        const params = keys.map((_k, i) => `$${i + 1}`).join(', ');
+        await db.query(`INSERT INTO public.clients (${names}) VALUES (${params})`, keys.map(k => values[k]));
+      }
+    });
+  }
+
+  for (const old of previous) {
+    const doc = old && old.doc != null ? String(old.doc) : '';
+    if (doc && !keptDocs.has(doc)) {
+      await attempt(db, `la eliminación del cliente ${doc}`, () =>
+        db.query('DELETE FROM public.clients WHERE doc = $1', [doc]));
+    }
+  }
+}
+
 /* ---------- Salud ---------- */
 app.get('/api/health', async (_req, res) => {
   if (!pool) return res.status(503).json({ status: 'degraded', database: 'unconfigured' });
@@ -229,6 +307,10 @@ app.put('/api/state', requireAuth, async (req, res) => {
       editable.includes(k) && Array.isArray(state[k]) ? state[k] : (Array.isArray(current[k]) ? current[k] : [])
     ]));
     await client.query('UPDATE public.atlanty_app_state SET state = $1::jsonb, updated_at = now() WHERE id = 1', [JSON.stringify(merged)]);
+    // Refleja los clientes en la tabla public.clients (solo si este usuario puede editarlos).
+    if (editable.includes('clients') && Array.isArray(state.clients)) {
+      await mirrorClients(client, Array.isArray(current.clients) ? current.clients : [], merged.clients);
+    }
     await client.query('COMMIT');
     res.json({ saved: true, updatedAt: new Date().toISOString() });
   } catch (error) {
