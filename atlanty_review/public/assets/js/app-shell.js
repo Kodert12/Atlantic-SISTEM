@@ -78,7 +78,7 @@ function render() {
 }
 
 async function loadCloudState() {
-  const response = await fetch('/api/state', { credentials: 'same-origin' });
+  const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) throw new Error('No se pudieron cargar los datos guardados.');
   const state = await response.json();
   db = {
@@ -160,3 +160,29 @@ $('#logout').addEventListener('click', async () => {
   } catch (error) { console.error('No se pudo restaurar la sesión:', error); }
   render();
 })();
+async function refreshDashboard() {
+  const button = $('#dashboard-refresh');
+  if (!button || button.disabled || document.querySelector('.modal-backdrop')) return;
+  button.disabled = true;
+  try {
+    const pendingSave = saveQueue;
+    await pendingSave;
+    const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error('No se pudo actualizar el Dashboard.');
+    const state = await response.json();
+    if (!button.isConnected || pendingSave !== saveQueue || document.querySelector('.modal-backdrop')) return;
+    db = state;
+    renderPage();
+    $('#dashboard-refresh').title = 'Actualizado a las ' + new Date().toLocaleTimeString('es-PE', { timeZone: 'America/Lima' });
+  } catch (error) {
+    if (button.isConnected) toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+setInterval(() => {
+  if (user && page === 'dashboard' && !document.hidden && !document.activeElement?.matches('#dashboard-date')) {
+    refreshDashboard();
+  }
+}, 30000);

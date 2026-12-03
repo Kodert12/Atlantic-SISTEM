@@ -3,7 +3,7 @@ const portalDate = value => new Date(value).toLocaleString('es-PE', { timeZone: 
 
 async function fetchPortalCRM(path, method = 'GET', body) {
   const response = await fetch('/api/crm/portal/' + path, {
-    method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body)
+    method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
@@ -25,6 +25,7 @@ async function loadPortalSummary(section, date) {
       cells.push(['Partidas del día', number.format(totals.plays)]);
       cells.push(['Apostado (créditos)', number.format(totals.wagered)]);
       cells.push(['Premios (créditos)', number.format(totals.prizes)]);
+      cells.push(['Resultado del juego (créditos)', number.format(Number(totals.wagered) - Number(totals.prizes))]);
     }
     if ('approved_cents' in totals) {
       cells.push(['Recargas aprobadas', money(totals.approved_cents / 100)]);

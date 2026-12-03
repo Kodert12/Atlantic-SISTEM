@@ -256,11 +256,12 @@ async function writeCollection(client, key, records) {
 }
 app.get('/api/state', requireAuth, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'La base de datos no está configurada.' });
+  const portalAvailable = await portalServicesReady;
   const client = await pool.connect();
   try {
     const result = {};
     for (const key of COLLECTIONS) result[key] = req.permissions[key] ? await readCollection(client,key) : [];
-    if (req.permissions.clients && req.permissions.transactions && await portalServicesReady) {
+    if (req.permissions.clients && req.permissions.transactions && portalAvailable) {
       const accounts = await client.query(`
         SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,
                coalesce(sum(r.amount_cents),0) AS funded
@@ -273,7 +274,7 @@ app.get('/api/state', requireAuth, async (req, res) => {
         if (account) customer.portalBalance = { soles: Number(account.funded)/100, credits: account.credits };
       }
     }
-    res.json(result);
+    res.set('Cache-Control', 'no-store').json(result);
   } catch (error) {
     console.error('No se pudo leer el estado:', error.message);
     res.status(500).json({ error: 'No se pudieron cargar los datos de las tablas de Supabase.' });

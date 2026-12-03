@@ -1,7 +1,6 @@
-/** Utilidades compartidas: shared/date.js */
-function dateOffset(n){
-  const d=new Date();
-  d.setDate(d.getDate()+n);
-  return [d.getFullYear(),
-    String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+/** Fechas operativas del CRM en horario de Perú. */
+function dateOffset(n, base = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Lima' })) {
+  const date = new Date(base + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
 }

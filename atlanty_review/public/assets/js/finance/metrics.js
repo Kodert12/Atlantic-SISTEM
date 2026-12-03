@@ -25,10 +25,10 @@ function summary(day){
 }
 
 // lastDays — metrics.js
-function lastDays(n){
+function lastDays(n, endDate){
   return Array.from({
     length:n
-  },(_,i)=>summary(dateOffset(i-n+1)))
+  },(_,i)=>summary(dateOffset(i-n+1,endDate)))
 }
 
 // financeBars — metrics.js
