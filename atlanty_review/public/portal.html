@@ -45,6 +45,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </head>
 <body>
 <main>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:var(--brass);font-size:1.3rem">ATLANTIC ONE</strong><nav><a href="/" style="color:inherit">Inicio</a> · <a href="/login" style="color:inherit">Ingresar</a> · <a href="/registro" style="color:var(--brass)">Registrarse</a></nav></header>
+<section id="catalogo" style="margin:32px 0"><p style="color:var(--brass)">CASINO VIRTUAL · DEMOSTRACIÓN</p><h1>Tu sala de juegos</h1><p>Explora nuestros juegos con créditos ficticios. Sin depósitos ni retiros.</p><div class="grid"><article class="panel"><div style="font-size:3rem">🍒 🔔 ⭐</div><h2>Tragamonedas</h2><p>Combina símbolos en tres rodillos.</p><button type="button" class="abrir">Crear cuenta para jugar</button></article><article class="panel"><div style="font-size:3rem">🔴 ⚫ 🟢</div><h2>Ruleta</h2><p>Elige un color y descubre el resultado.</p><button type="button" class="abrir">Crear cuenta para jugar</button></article></div></section>
 
 <!-- ACCESO / REGISTRO -->
 <section id="auth" class="panel" style="max-width:460px;margin:30px auto">
@@ -62,8 +64,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <label for="rd">Documento de identidad</label>
     <div style="display:flex;gap:8px"><select id="rtd" aria-label="Tipo de documento" style="width:130px;padding:11px 8px;border-radius:8px;border:1px solid var(--line);background:#0b2219;color:var(--ink);font:inherit"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="rd" autocomplete="off"></div>
     <label for="rb">Fecha de nacimiento</label><input id="rb" type="date">
-    <label for="rp">Contraseña (mínimo 6 caracteres)</label><input id="rp" type="password" autocomplete="new-password">
-    <div class="chk"><input id="rc" type="checkbox"><label for="rc" style="margin:0">Soy mayor de 18 años y acepto los términos y la política de datos.</label></div>
+    <label for="rp">Contraseña (mínimo 8 caracteres)</label><input id="rp" type="password" autocomplete="new-password">
+    <div class="chk"><input id="rc" type="checkbox"><label for="rc" style="margin:0">Soy mayor de 18 años y acepto que mis datos se guarden para gestionar mi cuenta de demostración.</label></div>
     <div class="err" id="errReg" role="alert"></div>
     <div class="row"><button type="submit">Registrarme</button></div>
   </form>
@@ -119,7 +121,7 @@ var $ = function(id){return document.getElementById(id)};
 var token = null, credits = 1000;
 try{ token = sessionStorage.getItem("tk"); }catch(e){}
 
-function show(id){["auth","goCrm","lobby"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
+function show(id){$("catalogo").classList.toggle("hide",id==="lobby");["auth","goCrm","lobby"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
 $("tabReg").onclick=function(){$("formReg").classList.remove("hide");$("formLog").classList.add("hide");$("tabReg").classList.remove("alt");$("tabLog").classList.add("alt")};
 $("tabLog").onclick=function(){$("formLog").classList.remove("hide");$("formReg").classList.add("hide");$("tabLog").classList.remove("alt");$("tabReg").classList.add("alt")};
 $("volver").onclick=function(){show("auth");$("tabLog").click()};
@@ -150,11 +152,11 @@ function salirLocal(){ token=null; try{sessionStorage.removeItem("tk")}catch(e){
 
 $("formReg").onsubmit=async function(e){
   e.preventDefault();
-  var c={nombre:$("rn").value.trim(),email:$("re").value.trim(),telefono:$("rt").value.trim(),tipoDoc:$("rtd").value,documento:$("rd").value.trim(),nacimiento:$("rb").value,password:$("rp").value}, err="";
+  var c={nombre:$("rn").value.trim(),email:$("re").value.trim(),telefono:$("rt").value.trim(),tipoDoc:$("rtd").value,documento:$("rd").value.trim(),nacimiento:$("rb").value,password:$("rp").value,acepta:$("rc").checked}, err="";
   if(!c.nombre||!c.email||!c.telefono||!c.nacimiento||!c.password||!c.documento) err="Completa todos los campos.";
   else if(!/^[A-Za-z0-9]{4,20}$/.test(c.documento)) err="El documento solo puede tener letras y números (4 a 20).";
   else if(!/^\S+@\S+\.\S+$/.test(c.email)) err="Escribe un correo válido.";
-  else if(c.password.length<6) err="La contraseña debe tener al menos 6 caracteres.";
+  else if(c.password.length<8) err="La contraseña debe tener al menos 8 caracteres.";
   else if(edad(c.nacimiento)<18) err="Debes ser mayor de 18 años para registrarte.";
   else if(!$("rc").checked) err="Acepta los términos para continuar.";
   $("errReg").textContent=err; if(err) return;
@@ -168,6 +170,9 @@ $("formLog").onsubmit=async function(e){
   if(!r.ok) $("errLog").textContent=r.error; else { $("errLog").textContent=""; guardarSesion(r.data); }
 };
 $("salir").onclick=salirLocal;
+document.querySelectorAll('.abrir').forEach(b=>b.onclick=()=>{show('auth');$('tabReg').click();$('auth').scrollIntoView({behavior:'smooth'});});
+if(location.pathname==='/login') $('tabLog').click();
+if(location.pathname==='/login'||location.pathname==='/registro') $('auth').scrollIntoView();
 if(token) api("/me").then(function(r){ if(r.ok) entrar(r.data); });
 
 /* Tragamonedas: el servidor decide el resultado */

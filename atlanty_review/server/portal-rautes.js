@@ -12,7 +12,7 @@ if (!SECRET || SECRET.length < 24) throw new Error('Falta PORTAL_SECRET (24+ car
 const url = process.env.DATABASE_URL || '';
 const pool = new Pool({
   connectionString: url,
-  ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false }
+  ssl: process.env.DATABASE_SSL === 'false' || /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false }
 });
 
 const APUESTA = 50;
@@ -86,15 +86,18 @@ router.post('/registro', limitar(5, 60_000), async (req, res) => {
   if (!nombre || !email || !tel || !nac || !pass || !doc) return res.status(400).json({ error: 'Completa todos los campos.' });
   if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Correo no válido.' });
   if (!TIPOS_DOC.includes(tipoDoc) || !/^[A-Z0-9]{4,20}$/.test(doc)) return res.status(400).json({ error: 'Documento no válido.' });
-  if (pass.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
+  if (req.body.acepta !== true) return res.status(400).json({error:'Acepta las condiciones de la demo.'});
+  if (pass.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
   if (edad(nac) < 18) return res.status(400).json({ error: 'Debes ser mayor de 18 años.' });
 
   const db = await pool.connect();
   try {
     await db.query('begin');
+    const appId = String(-crypto.randomInt(1, 2**47));
+    const payload = JSON.stringify({id:Number(appId),name:nombre,doc,email,phone:tel,docType:tipoDoc,birthDate:nac,tier:'Silver',status:'Activo',visits:0});
     const cl = await db.query(
-      `insert into public.clients (name, doc, doc_type, email, phone, birth_date, tier, status)
-       values ($1,$2,$3,$4,$5,$6,'Silver','Activo') returning id`, [nombre, doc, tipoDoc, email, tel, nac]);
+      `insert into public.clients (name, doc, doc_type, email, phone, birth_date, tier, status, app_id, payload)
+       values ($1,$2,$3,$4,$5,$6,'Silver','Activo',$7,$8::jsonb) returning id`, [nombre, doc, tipoDoc, email, tel, nac, appId, payload]);
     const ac = await db.query(
       `insert into public.portal_accounts (client_id, email, password_hash) values ($1,$2,$3) returning id`,
       [cl.rows[0].id, email, await hashPass(pass)]);

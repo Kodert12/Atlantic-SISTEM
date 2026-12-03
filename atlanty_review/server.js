@@ -198,11 +198,11 @@ const asNumberId = value => /^\d+$/.test(String(value)) ? Number(value) : String
 function payloadFromRow(row) {
   if (row.payload && typeof row.payload === 'object') return { ...row.payload, id: asNumberId(row.app_id || row.id) };
   // Compatibilidad con filas creadas directamente en las tablas antes de esta versión.
-  return { id: asNumberId(row.app_id || row.id), ...(row.name ? { name: row.name } : {}), ...(row.doc ? { doc: row.doc } : {}), ...(row.type ? { type: row.type } : {}) };
+  return { id: asNumberId(row.app_id || row.id), ...(row.email ? {email:row.email, phone:row.phone, docType:row.doc_type, birthDate:row.birth_date instanceof Date ? row.birth_date.toISOString().slice(0,10) : row.birth_date, tier:row.tier,status:row.status,visits:row.visits} : {}), ...(row.name ? { name: row.name } : {}), ...(row.doc ? { doc: row.doc } : {}), ...(row.type ? { type: row.type } : {}) };
 }
 async function readCollection(client, key) {
   const table = TABLES[key];
-  const { rows } = await client.query(`SELECT id, app_id, payload FROM public.${table} ORDER BY id`);
+  const { rows } = await client.query(`SELECT * FROM public.${table} ORDER BY id`);
   return rows.map(payloadFromRow);
 }
 async function writeCollection(client, key, records) {
@@ -210,7 +210,7 @@ async function writeCollection(client, key, records) {
   const ids = records.map((r, i) => String(r.id ?? `legacy-${i + 1}`));
   // Se sincroniza solo el módulo editable por el usuario. Los registros ajenos
   // a esta aplicación (app_id NULL) nunca se eliminan.
-  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))`, [ids]);
+  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))${key === 'clients' ? " AND app_id NOT LIKE '-%'" : ''}`, [ids]);
   for (let i = 0; i < records.length; i++) {
     const r = records[i] || {};
     const appId = ids[i];
@@ -325,8 +325,15 @@ app.patch('/api/users/:id', requireAuth, requireModule('users', 'rw'), async (re
 });
 
 /* ---------- Frontend ---------- */
+app.use('/api/portal', (req, res, next) => {
+  if (!pool || !process.env.PORTAL_SECRET || process.env.PORTAL_SECRET.length < 24) return res.status(503).json({error:'Portal no configurado.'});
+  return require('./server/portal-rautes')(req,res,next);
+});
+app.use('/api', (_req,res) => res.status(404).json({error:'Ruta no encontrada.'}));
+app.get(['/', '/registro', '/login', '/juegos'], (_req,res) => res.sendFile(path.join(__dirname,'public','portal.html')));
+app.get(['/admin','/admin/','/admin/dashboard'], (_req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', dotfiles: 'deny', maxAge: isProduction ? '1h' : 0 }));
-app.get('/{*splat}', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/{*splat}', (_req, res) => res.status(404).send('Página no encontrada')); 
 app.use((err, _req, res, _next) => {
   console.error('Error de solicitud:', err.message);
   res.status(400).json({ error: 'Solicitud inválida.' });
