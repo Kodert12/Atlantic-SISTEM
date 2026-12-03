@@ -125,15 +125,15 @@ document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
     if (!canViewRoute(route)) return;
     page = route;
     filter = ''; tierFilter = ''; gameFilter = ''; incidentStatusFilter = '';
-    if (route === 'clients' || route === 'members') {
-      $('#view').innerHTML = '<p role="status">Consultando clientes…</p>';
+    if (['clients','members','visits','finance','dashboard','reports'].includes(route)) {
+      $('#view').innerHTML = '<p role="status">Actualizando registros…</p>';
       try {
         await saveQueue;
         const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) throw new Error('No se pudo actualizar la lista de clientes.');
+        if (!response.ok) throw new Error('No se pudo actualizar los registros.');
         const state = await response.json();
         if (page !== route) return;
-        db.clients = state.clients;
+        db = state;
       } catch (error) {
         if (page === route) $('#view').innerHTML = `<p class="notice" role="alert">${esc(error.message)}</p>`;
         return;

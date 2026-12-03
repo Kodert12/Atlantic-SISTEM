@@ -85,3 +85,54 @@ ALTER TABLE public.portal_recharges ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.portal_games, public.portal_machines,
   public.portal_conversations, public.portal_messages, public.portal_recharges
 FROM anon, authenticated;
+
+-- Materializa cada operación con una clave estable; una recarga representa fondos del cliente.
+CREATE OR REPLACE FUNCTION public.crm_import_plays(play_id bigint) RETURNS void
+LANGUAGE sql SET search_path = pg_catalog, public AS $$
+  INSERT INTO public.customer_visits
+    (app_id,client_id,visit_date,visit_time,game,payment,chip_buyin,chip_cashout,service_sales,notes,payload)
+  SELECT (-p.id)::text,c.id,local_time::date,local_time::time,gname,'Créditos demo',0,0,0,location,
+    jsonb_build_object('source','portal','clientId',coalesce(c.app_id,c.id::text),'date',local_time::date,
+      'time',to_char(local_time,'HH24:MI'),'game',gname,'payment','Créditos demo','buyin',0,'cashout',0,
+      'services',0,'demoBet',p.bet,'demoPrize',p.prize,'notes',location)
+  FROM public.portal_plays p JOIN public.portal_accounts a ON a.id=p.account_id
+  JOIN public.clients c ON c.id=a.client_id LEFT JOIN public.portal_games g ON g.code=p.game
+  LEFT JOIN public.portal_machines m ON m.game_code=p.game AND m.code=p.machine_code
+  CROSS JOIN LATERAL (SELECT p.created_at AT TIME ZONE 'America/Lima' AS local_time,
+    coalesce(g.name,p.game) AS gname,coalesce(m.name,p.machine_code,'Portal') AS location) fields
+  WHERE play_id IS NULL OR p.id=play_id
+  ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO NOTHING;
+$$;
+
+CREATE OR REPLACE FUNCTION public.crm_import_recharges(recharge_id bigint) RETURNS void
+LANGUAGE sql SET search_path = pg_catalog, public AS $$
+  INSERT INTO public.financial_movements (app_id,movement_date,type,category,amount,description,payload)
+  SELECT (-r.id)::text,day,'income','Recarga de saldo',amount,detail,
+    jsonb_build_object('source','portal','date',day,'type','income','category','Recarga de saldo',
+      'amount',amount,'description',detail,'clientId',coalesce(c.app_id,c.id::text))
+  FROM public.portal_recharges r JOIN public.portal_accounts a ON a.id=r.account_id
+  JOIN public.clients c ON c.id=a.client_id
+  CROSS JOIN LATERAL (SELECT (r.reviewed_at AT TIME ZONE 'America/Lima')::date AS day,
+    r.amount_cents/100.0 AS amount,concat(c.name,' · ',r.reference) AS detail) fields
+  WHERE r.status='aprobada' AND (recharge_id IS NULL OR r.id=recharge_id)
+  ON CONFLICT (app_id) WHERE app_id IS NOT NULL DO NOTHING;
+$$;
+
+CREATE OR REPLACE FUNCTION public.crm_sync_portal_operation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_TABLE_NAME='portal_plays' THEN PERFORM public.crm_import_plays(NEW.id);
+  ELSE PERFORM public.crm_import_recharges(NEW.id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER crm_sync_play AFTER INSERT ON public.portal_plays
+FOR EACH ROW EXECUTE FUNCTION public.crm_sync_portal_operation();
+CREATE OR REPLACE TRIGGER crm_sync_recharge AFTER INSERT OR UPDATE OF status ON public.portal_recharges
+FOR EACH ROW WHEN (NEW.status='aprobada') EXECUTE FUNCTION public.crm_sync_portal_operation();
+
+SELECT public.crm_import_plays(NULL), public.crm_import_recharges(NULL);
+
+REVOKE EXECUTE ON FUNCTION public.crm_import_plays(bigint), public.crm_import_recharges(bigint),
+  public.crm_sync_portal_operation() FROM PUBLIC, anon, authenticated;

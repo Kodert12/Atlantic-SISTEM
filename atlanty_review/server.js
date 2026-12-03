@@ -227,13 +227,15 @@ async function readCollection(client, key) {
 }
 async function writeCollection(client, key, records) {
   const table = TABLES[key];
+  if (key === "visits" || key === "transactions") records = records.filter(row => !/^-\d+$/.test(String(row.id)));
   const ids = records.map((r, i) => String(r.id ?? `legacy-${i + 1}`));
   // Se sincroniza solo el módulo editable por el usuario. Los registros ajenos
   // a esta aplicación (app_id NULL) nunca se eliminan.
-  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))${key === 'clients' ? " AND app_id NOT LIKE '-%'" : ''}`, [ids]);
+  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))${['clients','visits','transactions'].includes(key) ? " AND app_id NOT LIKE '-%'" : ''}`, [ids]);
   for (let i = 0; i < records.length; i++) {
     const r = records[i] || {};
     const appId = ids[i];
+    if (key === 'clients') delete r.portalBalance;
     const payload = JSON.stringify({ ...r, id: asNumberId(appId) });
     if (key === 'clients') {
       const doc = String(r.doc || `ATLANTY-${appId}`);
@@ -258,6 +260,19 @@ app.get('/api/state', requireAuth, async (req, res) => {
   try {
     const result = {};
     for (const key of COLLECTIONS) result[key] = req.permissions[key] ? await readCollection(client,key) : [];
+    if (req.permissions.clients && req.permissions.transactions) {
+      const accounts = await client.query(`
+        SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,
+               coalesce(sum(r.amount_cents),0) AS funded
+        FROM public.portal_accounts a JOIN public.clients c ON c.id=a.client_id
+        LEFT JOIN public.portal_recharges r ON r.account_id=a.id AND r.status='aprobada'
+        GROUP BY c.id,a.id`);
+      const balances = new Map(accounts.rows.map(row => [row.id, row]));
+      for (const customer of result.clients) {
+        const account = balances.get(String(customer.id));
+        if (account) customer.portalBalance = { soles: Number(account.funded)/100, credits: account.credits };
+      }
+    }
     res.json(result);
   } catch (error) {
     console.error('No se pudo leer el estado:', error.message);

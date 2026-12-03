@@ -8,6 +8,7 @@ function renderClientsMembers(v) {
     return terms.every(term => fields.includes(term)) && (!tierFilter || client.tier === tierFilter);
   });
   const isMember=page==='members';
+  const showBalance = Boolean(atlantySession.permissions.transactions);
   const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
   const hero=isMember?`<div class="member-hero"><div><div class="eyebrow" style="color:#9dc1ff">ATLANTY CITY</div><h2>Membresías premium y fidelización</h2><p>Planes, tarifas, pagos, beneficios y vencimientos centralizados en una sola pantalla.</p></div><div class="hero-mark" style="font-size:45px;color:#ffd668">♛</div></div><div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div><div class="notice">Precios y beneficios configurados solo para esta demostración: no corresponden a tarifas oficiales de ATLANTY CITY. Los registros heredados pueden requerir completar fechas y comprobantes.</div>`:'';
   v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes',isMember?'Precio, vigencia, pago y categoría de cada afiliación.':'Datos de identidad, contacto, residencia y preferencias de atención.',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
@@ -43,7 +44,7 @@ function renderClientsMembers(v) {
   </div></td><td><span class="tag ${memberStatus(c)==='Activa'?'':'warn'}">${
     esc(memberStatus(c))
   }
-  </span></td><td><div class="member-actions"><button class="primary" data-membership="${c.id}">Gestionar plan</button><button class="light" data-edit="${c.id}">Datos</button></div></td></tr>`)):table(['Cliente','Documento','Contacto','Residencia','Membresía','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
+  </span></td><td><div class="member-actions"><button class="primary" data-membership="${c.id}">Gestionar plan</button><button class="light" data-edit="${c.id}">Datos</button></div></td></tr>`)):table(['Cliente','Documento','Contacto','Residencia','Membresía',...(showBalance?['Saldo del cliente']:[]),'Estado','Acciones'],arr.map(c=>`<tr><td><b>${
     esc(c.name)
   }
   </b><div class="sub">${
@@ -70,7 +71,7 @@ function renderClientsMembers(v) {
   </span><div class="sub">${
     money(memberPrice(c))
   }
-  </div></td><td><span class="tag ${c.status==='Activo'?'':'bad'}">${
+  </div></td>${showBalance?`<td>${c.portalBalance?`<b>${money(c.portalBalance.soles)}</b><div class="sub">${Number(c.portalBalance.credits)} créditos demo</div>`:'—'}</td>`:''}<td><span class="tag ${c.status==='Activo'?'':'bad'}">${
     esc(c.status||'Activo')
   }
   </span></td><td><div class="member-actions"><button class="light" data-edit="${c.id}">Editar ficha</button><button class="light" data-membership="${c.id}">Membresía</button><button class="danger" data-delete="${c.id}">Eliminar</button></div></td></tr>`))}</div>`;

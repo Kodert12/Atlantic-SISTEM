@@ -32,21 +32,21 @@ function renderVisits(v) {
     esc(x.notes||gameArea(x.game))
   }
   </div></td><td><b>${
-    money(x.buyin)
+    visitAmount(x,'buyin')
   }
   </b><div class="sub">${
     esc(x.payment||'No indicado')
   }
   </div></td><td>${
-    money(x.cashout)
+    visitAmount(x,'cashout')
   }
   </td><td><b style="color:${visitWin(x)>=0?'#13865e':'#d23b45'}">${
-    money(visitWin(x))
+    visitAmount(x,'net')
   }
   </b></td><td>${
     money(x.services||0)
   }
-  </td><td><div class="row-actions"><button class="light" data-detail="${x.id}">Detalle</button><button class="light" data-edit="${x.id}">Editar</button><button class="danger" data-delete="${x.id}">Eliminar</button></div></td></tr>`))}<p class="game-help">${rows.length} operaciones mostradas. Los juegos asignados a registros antiguos de ejemplo son ilustrativos; verifica cualquier registro importado antes de usarlo como dato real.</p></div>`;
+  </td><td><div class="row-actions"><button class="light" data-detail="${x.id}">Detalle</button>${x.source==='portal'?'':`<button class="light" data-edit="${x.id}">Editar</button><button class="danger" data-delete="${x.id}">Eliminar</button>`}</div></td></tr>`))}<p class="game-help">${rows.length} operaciones mostradas. Los juegos asignados a registros antiguos de ejemplo son ilustrativos; verifica cualquier registro importado antes de usarlo como dato real.</p></div>`;
   $('#new').onclick=()=>openForm('visits');
   $('#export').onclick=()=>exportCasinoVisits();
   bindSearch();

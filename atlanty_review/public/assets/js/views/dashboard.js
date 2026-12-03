@@ -11,13 +11,13 @@ function renderDashboard(v) {
     esc(x.time)
   }
   · Fichas ${
-    money(x.buyin)
+    visitAmount(x,'buyin')
   }
   · Canje ${
-    money(x.cashout)
+    visitAmount(x,'cashout')
   }
   · Saldo juego ${
-    money(visitWin(x))
+    visitAmount(x,'net')
   }
   </span></div></div>`).join('')||'<p class="sub">No se registraron visitas en esta fecha.</p>'}<button class="light" id="go-finance" style="width:100%;margin-top:16px">Abrir cierre de caja →</button></div></div><div class="panel"><div class="panel-top"><div><h3>Consolidado diario de sala</h3><span class="sub">Cifras operativas estimadas, no cierre contable certificado</span></div><button class="light" id="export-daily">↓ Exportar resumen</button></div>${dailyTable(chart)}</div>`;
   loadPortalSummary(v.querySelector('#portal-daily-summary'), financeDate);
