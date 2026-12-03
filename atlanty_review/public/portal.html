@@ -159,8 +159,14 @@
     <p id="recharge-status" role="status"></p>
     <ul id="recharge-list" class="service-list"></ul>
   </section>
-  <section class="account-service" aria-labelledby="support-title">
-    <h2 id="support-title">Chat de ayuda</h2>
+
+</section>
+</main>
+<button id="support-launch" class="hide" type="button" aria-label="Abrir chat de ayuda" aria-controls="support-panel" aria-expanded="false">
+  <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h8m-8 4h5"/></svg>
+</button>
+  <dialog id="support-panel" class="panel" aria-labelledby="support-title">
+    <div class="support-heading"><h2 id="support-title">Chat de ayuda</h2><button id="support-close" class="alt" type="button" aria-label="Cerrar chat">×</button></div>
     <label for="support-team">¿Con quién quieres hablar?</label>
     <select id="support-team">
       <option value="atencion">Atención al cliente</option>
@@ -175,19 +181,8 @@
       <div class="row"><button type="submit">Enviar mensaje</button><button id="support-refresh" type="button" class="alt">Ver respuestas</button></div>
     </form>
     <p id="support-status" role="status"></p>
-  </section>
-  <section class="account-service" aria-labelledby="membership-title">
-    <h2 id="membership-title">Elige una membresía</h2>
-    <p class="muted">Envía tu elección al equipo de Membresías para consultar el precio y la activación.</p>
-    <form id="membership-request">
-      <label for="membership-plan">Plan de interés</label>
-      <select id="membership-plan"><option>Silver</option><option>Gold</option><option>Platinum</option></select>
-      <div class="row"><button type="submit">Solicitar información</button></div>
-    </form>
-    <p id="membership-result" role="status"></p>
-  </section>
-</section>
-</main>
+  </dialog>
+
 <footer class="site-footer"><span>ATLANTY CITY</span><span>Créditos de demostración sin valor monetario.</span></footer>
 
 <script>
@@ -205,6 +200,8 @@ function show(section) {
   });
 }
 function setAccountType(type) {
+  $("support-launch").classList.toggle("hide", type !== "customer");
+  if (type !== "customer") $("support-panel").close();
   $("guest-login").classList.toggle("hide", type !== "guest");
   $("guest-register").classList.toggle("hide", type !== "guest");
   $("nav-profile").classList.toggle("hide", type !== "customer");
@@ -257,7 +254,6 @@ function entrar(d){
   $("bal").textContent = credits;
   if (location.pathname === "/mi-cuenta") {
     show("profile");
-    loadSupport();
     loadRecharges();
   } else {
     show("lobby");
@@ -364,6 +360,26 @@ async function loadSupport() {
   if (result.ok) renderSupport(result.data);
 }
 
+const supportPanel = $("support-panel");
+const supportLaunch = $("support-launch");
+supportLaunch.onclick = () => {
+  if (supportPanel.open) {
+    supportPanel.close();
+    return;
+  }
+  supportPanel.show();
+  supportLaunch.setAttribute("aria-expanded", "true");
+  loadSupport();
+};
+$("support-close").onclick = () => supportPanel.close();
+supportPanel.onclose = () => {
+  supportLaunch.setAttribute("aria-expanded", "false");
+  if (!supportLaunch.classList.contains("hide")) supportLaunch.focus();
+};
+supportPanel.onkeydown = event => {
+  if (event.key === "Escape") supportPanel.close();
+};
+
 $("support-team").onchange = loadSupport;
 $("support-refresh").onclick = loadSupport;
 $("support-form").onsubmit = async event => {
@@ -378,17 +394,6 @@ $("support-form").onsubmit = async event => {
       $("support-text").value = "";
       if (team === $("support-team").value) renderSupport(result.data);
     }
-  } finally { button.disabled = false; }
-};
-
-$("membership-request").onsubmit = async event => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector("button");
-  button.disabled = true;
-  try {
-    const result = await api("/support/membresias", { message: "Quisiera información para activar la membresía " + $("membership-plan").value + "." });
-    $("membership-result").textContent = result.ok ? "Solicitud enviada. Consulta las respuestas en el chat de Membresías." : result.error;
-    if (result.ok && $("support-team").value === "membresias") renderSupport(result.data);
   } finally { button.disabled = false; }
 };
 

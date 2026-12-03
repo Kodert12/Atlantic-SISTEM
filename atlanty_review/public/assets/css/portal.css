@@ -237,3 +237,38 @@ input { width: 100%; }
 }
 .service-list { margin-block: 15px; color: var(--mute); overflow-wrap: anywhere; }
 .service-list p { padding-block: 8px; border-bottom: 1px solid var(--line); }
+
+#support-launch, #support-panel {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  z-index: 10;
+}
+
+#support-launch {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 24px #0005;
+}
+
+#support-panel {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 68px);
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  margin: 0;
+  color: var(--ink);
+  box-shadow: 0 12px 36px #0006;
+}
+
+.support-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#support-messages { max-height: 25dvh; overflow: auto; overflow-wrap: anywhere; }
