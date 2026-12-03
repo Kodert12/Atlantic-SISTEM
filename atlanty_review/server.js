@@ -214,7 +214,7 @@ const TABLES = {
   clients: 'clients', promos: 'promotions', incidents: 'incidents',
   visits: 'customer_visits', transactions: 'financial_movements'
 };
-const asNumberId = value => /^\d+$/.test(String(value)) ? Number(value) : String(value);
+const asNumberId = value => /^-?\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) ? Number(value) : String(value);
 function payloadFromRow(row) {
   if (row.payload && typeof row.payload === 'object') return { ...row.payload, id: asNumberId(row.app_id || row.id) };
   // Compatibilidad con filas creadas directamente en las tablas antes de esta versión.
@@ -407,10 +407,16 @@ app.get('/admin/login', (req, res) => {
   if (readSession(req)) return res.redirect('/admin/dashboard');
   res.sendFile(path.join(__dirname, 'server', 'admin-login.html'));
 });
+const crmPage = readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const release = process.env.RENDER_GIT_COMMIT;
+const crmPageWithAssets = /^[a-f0-9]{40}$/i.test(release || '')
+  ? crmPage.replace(/((?:src|href)="\.\/assets\/[^"?]+)"/g, `$1?v=${release}"`)
+  : crmPage;
+
 app.get(['/admin', '/admin/dashboard', '/index.html'], (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!readSession(req)) return res.redirect('/admin/login');
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  return res.type('html').send(crmPageWithAssets);
 });
 app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), {
   index: false, dotfiles: 'deny', maxAge: isProduction ? '1h' : 0

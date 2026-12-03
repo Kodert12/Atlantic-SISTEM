@@ -42,6 +42,8 @@ function canEditRoute(route) {
 }
 window.atlantyCan = { view: canViewRoute, edit: canEditRoute, session: atlantySession };
 
+let cloudStateLoaded = false;
+
 function render() {
   const loggedIn = Boolean(user);
   $('#login-screen').hidden = loggedIn;
@@ -62,6 +64,16 @@ function render() {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  if (!cloudStateLoaded) {
+    $('#view').innerHTML = '<div class="notice" role="alert">No se pudieron cargar los datos guardados. <button class="light" id="retry-cloud">Volver a intentar</button></div>';
+    $('#retry-cloud').onclick = async event => {
+      event.currentTarget.disabled = true;
+      try { await loadCloudState(); }
+      catch (error) { toast(error.message); }
+      finally { render(); }
+    };
+    return;
+  }
   renderPage();
 }
 
@@ -76,6 +88,7 @@ async function loadCloudState() {
     visits: Array.isArray(state.visits) ? state.visits : [],
     transactions: Array.isArray(state.transactions) ? state.transactions : []
   };
+  cloudStateLoaded = true;
   // No importar datos antiguos del navegador: Supabase es la única fuente de verdad.
   // Se eliminan claves heredadas para evitar que reaparezcan registros de demostración.
   try {
@@ -107,11 +120,26 @@ $('#login').addEventListener('submit', async event => {
 });
 
 document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
-  button.addEventListener('click', () => {
-    if (!canViewRoute(button.dataset.route)) return;
-    page = button.dataset.route;
+  button.addEventListener('click', async () => {
+    const route = button.dataset.route;
+    if (!canViewRoute(route)) return;
+    page = route;
     filter = ''; tierFilter = ''; gameFilter = ''; incidentStatusFilter = '';
-    render();
+    if (route === 'clients' || route === 'members') {
+      $('#view').innerHTML = '<p role="status">Consultando clientes…</p>';
+      try {
+        await saveQueue;
+        const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) throw new Error('No se pudo actualizar la lista de clientes.');
+        const state = await response.json();
+        if (page !== route) return;
+        db.clients = state.clients;
+      } catch (error) {
+        if (page === route) $('#view').innerHTML = `<p class="notice" role="alert">${esc(error.message)}</p>`;
+        return;
+      }
+    }
+    if (page === route) render();
   });
 });
 

@@ -94,6 +94,54 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
     if (!await ready) return res.status(503).json({ error: 'El módulo del portal no está disponible.' });
     return next();
   };
+  app.get('/api/crm/portal/summary', requireAuth, enabled, async (req, res) => {
+    const date = req.query.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: 'Selecciona una fecha válida.' });
+    }
+    const parsed = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date || date.startsWith('0000')) {
+      return res.status(400).json({ error: 'Selecciona una fecha válida.' });
+    }
+    const canSeeClients = Boolean(req.permissions.clients);
+    const canSeePlays = Boolean(req.permissions.visits || req.permissions.transactions);
+    const canSeeRecharges = Boolean(req.permissions.transactions);
+    const { rows: [totals] } = await pool.query(`
+      WITH day AS (
+        SELECT $1::timestamp AT TIME ZONE 'America/Lima' AS start_at,
+               ($1::date + 1)::timestamp AT TIME ZONE 'America/Lima' AS end_at
+      ), registrations AS (
+        SELECT count(*) AS accounts, count(*) FILTER (
+          WHERE a.created_at >= day.start_at AND a.created_at < day.end_at
+        ) AS new_accounts
+        FROM public.portal_accounts a CROSS JOIN day WHERE $2::boolean
+      ), plays AS (
+        SELECT count(*) AS plays, coalesce(sum(p.bet), 0) AS wagered,
+               coalesce(sum(p.prize), 0) AS prizes
+        FROM public.portal_plays p CROSS JOIN day
+        WHERE $3::boolean AND p.created_at >= day.start_at AND p.created_at < day.end_at
+      ), recharges AS (
+        SELECT coalesce(sum(r.amount_cents) FILTER (
+                 WHERE r.status = 'aprobada' AND r.reviewed_at >= day.start_at AND r.reviewed_at < day.end_at
+               ), 0) AS approved_cents,
+               coalesce(sum(r.amount_cents) FILTER (
+                 WHERE r.status = 'pendiente' AND r.created_at >= day.start_at AND r.created_at < day.end_at
+               ), 0) AS pending_cents
+        FROM public.portal_recharges r CROSS JOIN day
+        WHERE $4::boolean AND (
+          (r.reviewed_at >= day.start_at AND r.reviewed_at < day.end_at)
+          OR (r.created_at >= day.start_at AND r.created_at < day.end_at)
+        )
+      )
+      SELECT * FROM registrations CROSS JOIN plays CROSS JOIN recharges
+    `, [date, canSeeClients, canSeePlays, canSeeRecharges]);
+    res.json({
+      ...(canSeeClients && { accounts: totals.accounts, new_accounts: totals.new_accounts }),
+      ...(canSeePlays && { plays: totals.plays, wagered: totals.wagered, prizes: totals.prizes }),
+      ...(canSeeRecharges && { approved_cents: totals.approved_cents, pending_cents: totals.pending_cents })
+    });
+  });
+
   app.get('/api/crm/portal/history', requireAuth, requireModule('visits'), enabled, async (_req, res) => {
     const { rows } = await pool.query(`
       SELECT p.id, c.name AS client, coalesce(g.name, p.game) AS game, m.name AS machine,

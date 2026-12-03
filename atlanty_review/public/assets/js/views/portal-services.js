@@ -10,6 +10,43 @@ async function fetchPortalCRM(path, method = 'GET', body) {
   return result;
 }
 
+async function loadPortalSummary(section, date) {
+  const query = new URLSearchParams({ date });
+  try {
+    const totals = await fetchPortalCRM('summary?' + query);
+    if (!section.isConnected) return;
+    const number = new Intl.NumberFormat('es-PE');
+    const cells = [];
+    if ('accounts' in totals) {
+      cells.push(['Cuentas del portal', number.format(totals.accounts)]);
+      cells.push(['Nuevos registros del día', number.format(totals.new_accounts)]);
+    }
+    if ('plays' in totals) {
+      cells.push(['Partidas del día', number.format(totals.plays)]);
+      cells.push(['Apostado (créditos)', number.format(totals.wagered)]);
+      cells.push(['Premios (créditos)', number.format(totals.prizes)]);
+    }
+    if ('approved_cents' in totals) {
+      cells.push(['Recargas aprobadas', money(totals.approved_cents / 100)]);
+      cells.push(['Recargas pendientes', money(totals.pending_cents / 100)]);
+    }
+    section.querySelector('[role="status"]').innerHTML = `<div class="quick-strip">${cells.map(
+      ([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`
+    ).join('')}</div>`;
+  } catch (error) {
+    section.querySelector('[role="status"]').textContent = error.message;
+  }
+}
+
+function portalSummaryPanel(date) {
+  return `<section class="panel" id="portal-daily-summary">
+    <div class="panel-top"><div><h3>Actividad en línea · ${esc(displayDate(date))}</h3>
+      <span class="sub">Horario de Perú. Los créditos del juego y las recargas en soles se muestran por separado.</span>
+    </div></div>
+    <div role="status">Consultando el portal…</div>
+  </section>`;
+}
+
 async function renderPortalActivity(view) {
   view.innerHTML = heading('Actividad del portal', 'Últimas 150 partidas de demostración.') +
     '<div class="panel" id="portal-activity-list">Cargando…</div>';
