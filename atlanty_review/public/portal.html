@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sala de clientes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#0e2a21;--panel:#143629;--ink:#f3ecd9;--mute:#9db5a8;--brass:#d2a93c;--wine:#8a2338;--line:#2a5442;--on-brass:#1b1605;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "DM Sans",system-ui,sans-serif;min-height:100vh}
+h1,h2{font-family:"Bodoni Moda",Georgia,serif;font-weight:800;margin:0 0 .4em;line-height:1.1}
+h1{font-size:clamp(2rem,6vw,3.2rem)}h2{font-size:1.5rem}
+main{max-width:920px;margin:0 auto;padding:24px 18px 60px}
+.hide{display:none!important}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+label{display:block;font-size:.9rem;color:var(--mute);margin:12px 0 4px}
+input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#0b2219;color:var(--ink);font:inherit}
+input:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.9rem;color:var(--mute)}
+.chk input{width:auto;margin-top:4px}
+button{font:700 1rem "DM Sans",sans-serif;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;background:var(--brass);color:var(--on-brass)}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{flex:1}
+.err{color:#ffb4a8;font-size:.9rem;min-height:1.3em;margin-top:10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.bal{font-family:"Bodoni Moda",serif;font-size:1.6rem;color:var(--brass)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.reels{display:flex;gap:10px;justify-content:center;margin:14px 0}
+.reel{width:84px;height:96px;display:grid;place-items:center;font-size:3rem;background:#0b2219;border:2px solid var(--brass);border-radius:10px}
+.msg{min-height:1.6em;text-align:center;font-weight:700}
+.win{color:var(--brass)}.lose{color:#ffb4a8}
+.bets{display:flex;gap:10px}.bets button{flex:1}
+.red{background:var(--wine);color:#fff}.black{background:#0a0a0a;color:#fff;border:1px solid #444}
+.ball{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;margin:14px auto;font:800 1.6rem "Bodoni Moda",serif;border:3px solid var(--brass);background:#0b2219}
+.note{font-size:.82rem;color:var(--mute);margin-top:26px}
+@media (prefers-reduced-motion:no-preference){.spin{animation:s .12s linear infinite}@keyframes s{50%{transform:translateY(-6px)}}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ACCESO / REGISTRO -->
+<section id="auth" class="panel" style="max-width:460px;margin:30px auto">
+  <h1>Sala de clientes</h1>
+  <p style="color:var(--mute)">Acceso exclusivo para clientes registrados.</p>
+  <div class="tabs">
+    <button id="tabReg" type="button">Crear cuenta</button>
+    <button id="tabLog" type="button" class="alt">Ingresar</button>
+  </div>
+
+  <form id="formReg" novalidate>
+    <label for="rn">Nombre completo</label><input id="rn" autocomplete="name">
+    <label for="re">Correo</label><input id="re" type="email" autocomplete="email">
+    <label for="rt">Teléfono</label><input id="rt" type="tel" autocomplete="tel">
+    <label for="rd">Documento de identidad</label>
+    <div style="display:flex;gap:8px"><select id="rtd" aria-label="Tipo de documento" style="width:130px;padding:11px 8px;border-radius:8px;border:1px solid var(--line);background:#0b2219;color:var(--ink);font:inherit"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="rd" autocomplete="off"></div>
+    <label for="rb">Fecha de nacimiento</label><input id="rb" type="date">
+    <label for="rp">Contraseña (mínimo 6 caracteres)</label><input id="rp" type="password" autocomplete="new-password">
+    <div class="chk"><input id="rc" type="checkbox"><label for="rc" style="margin:0">Soy mayor de 18 años y acepto los términos y la política de datos.</label></div>
+    <div class="err" id="errReg" role="alert"></div>
+    <div class="row"><button type="submit">Registrarme</button></div>
+  </form>
+
+  <form id="formLog" class="hide" novalidate>
+    <label for="le">Correo</label><input id="le" type="email" autocomplete="email">
+    <label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="current-password">
+    <div class="err" id="errLog" role="alert"></div>
+    <div class="row"><button type="submit">Ingresar</button></div>
+  </form>
+</section>
+
+<!-- REDIRECCIÓN AL CRM -->
+<section id="goCrm" class="panel hide" style="max-width:460px;margin:60px auto;text-align:center">
+  <h2>Revisa tu correo</h2>
+  <p style="color:var(--mute)">Ya puedes ingresar.</p>
+  <div class="row" style="justify-content:center"><button id="volver" type="button">Ir a ingresar</button></div>
+</section>
+
+<!-- JUEGOS -->
+<section id="lobby" class="hide">
+  <div class="top">
+    <div><h1 id="hola">Bienvenido</h1><span style="color:var(--mute)">Juegos con créditos virtuales, sin dinero real.</span></div>
+    <div style="text-align:right"><div class="bal"><span id="bal">1000</span> créditos</div>
+      <button class="alt" id="salir" type="button" style="margin-top:6px;padding:8px 14px">Salir</button></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Tragamonedas</h2>
+      <div class="reels"><div class="reel" id="r0">🍒</div><div class="reel" id="r1">🍋</div><div class="reel" id="r2">🔔</div></div>
+      <div class="msg" id="slotMsg">Apuesta 50 créditos por tirada.</div>
+      <div class="row" style="justify-content:center"><button id="spin" type="button">Girar · 50</button></div>
+    </div>
+
+    <div class="panel">
+      <h2>Ruleta</h2>
+      <div class="ball" id="ball">–</div>
+      <div class="msg" id="rouMsg">Elige un color. Apuesta 50. Paga 2x.</div>
+      <div class="bets" style="margin-top:12px">
+        <button class="red" data-c="rojo" type="button">Rojo</button>
+        <button class="black" data-c="negro" type="button">Negro</button>
+      </div>
+    </div>
+  </div>
+  <p class="note">Si juegas con dinero real, necesitas la licencia vigente de tu país, verificación de identidad y herramientas de juego responsable.</p>
+</section>
+
+</main>
+
+<script>
+var $ = function(id){return document.getElementById(id)};
+var token = null, credits = 1000;
+try{ token = sessionStorage.getItem("tk"); }catch(e){}
+
+function show(id){["auth","goCrm","lobby"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
+$("tabReg").onclick=function(){$("formReg").classList.remove("hide");$("formLog").classList.add("hide");$("tabReg").classList.remove("alt");$("tabLog").classList.add("alt")};
+$("tabLog").onclick=function(){$("formLog").classList.remove("hide");$("formReg").classList.add("hide");$("tabLog").classList.remove("alt");$("tabReg").classList.add("alt")};
+$("volver").onclick=function(){show("auth");$("tabLog").click()};
+function edad(f){var d=new Date(f),h=new Date(),a=h.getFullYear()-d.getFullYear(),m=h.getMonth()-d.getMonth();if(m<0||(m===0&&h.getDate()<d.getDate()))a--;return a}
+
+/* Toda la comunicación pasa por tu servidor */
+async function api(ruta, cuerpo){
+  var opt = {method: cuerpo ? "POST" : "GET", headers: {"Content-Type":"application/json"}};
+  if(token) opt.headers.Authorization = "Bearer " + token;
+  if(cuerpo) opt.body = JSON.stringify(cuerpo);
+  try{
+    var r = await fetch("/api/portal" + ruta, opt);
+    var d = await r.json().catch(function(){return {}});
+    if(r.status===401 && token){ salirLocal(); }
+    return r.ok ? {ok:true, data:d} : {ok:false, error:d.error || "Ocurrió un error."};
+  }catch(e){ return {ok:false, error:"Sin conexión con el servidor."}; }
+}
+function guardarSesion(d){
+  token = d.token; try{ sessionStorage.setItem("tk", token); }catch(e){}
+  entrar(d);
+}
+function entrar(d){
+  credits = d.creditos;
+  $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
+  $("bal").textContent = credits; show("lobby");
+}
+function salirLocal(){ token=null; try{sessionStorage.removeItem("tk")}catch(e){} show("auth"); }
+
+$("formReg").onsubmit=async function(e){
+  e.preventDefault();
+  var c={nombre:$("rn").value.trim(),email:$("re").value.trim(),telefono:$("rt").value.trim(),tipoDoc:$("rtd").value,documento:$("rd").value.trim(),nacimiento:$("rb").value,password:$("rp").value}, err="";
+  if(!c.nombre||!c.email||!c.telefono||!c.nacimiento||!c.password||!c.documento) err="Completa todos los campos.";
+  else if(!/^[A-Za-z0-9]{4,20}$/.test(c.documento)) err="El documento solo puede tener letras y números (4 a 20).";
+  else if(!/^\S+@\S+\.\S+$/.test(c.email)) err="Escribe un correo válido.";
+  else if(c.password.length<6) err="La contraseña debe tener al menos 6 caracteres.";
+  else if(edad(c.nacimiento)<18) err="Debes ser mayor de 18 años para registrarte.";
+  else if(!$("rc").checked) err="Acepta los términos para continuar.";
+  $("errReg").textContent=err; if(err) return;
+  var b=e.target.querySelector("button[type=submit]"); b.disabled=true;
+  var r=await api("/registro",c); b.disabled=false;
+  if(!r.ok) $("errReg").textContent=r.error; else guardarSesion(r.data);
+};
+$("formLog").onsubmit=async function(e){
+  e.preventDefault();
+  var r=await api("/login",{email:$("le").value.trim(),password:$("lp").value});
+  if(!r.ok) $("errLog").textContent=r.error; else { $("errLog").textContent=""; guardarSesion(r.data); }
+};
+$("salir").onclick=salirLocal;
+if(token) api("/me").then(function(r){ if(r.ok) entrar(r.data); });
+
+/* Tragamonedas: el servidor decide el resultado */
+var busy=false;
+$("spin").onclick=async function(){
+  if(busy) return; busy=true; $("slotMsg").textContent="";
+  var rs=[0,1,2].map(function(i){return $("r"+i)}), S=["🍒","🍋","🔔","⭐","7️⃣"];
+  rs.forEach(function(r){r.classList.add("spin")});
+  var t=setInterval(function(){rs.forEach(function(r){r.textContent=S[Math.floor(Math.random()*5)]})},90);
+  var [r] = await Promise.all([api("/jugar",{juego:"tragamonedas"}), new Promise(function(ok){setTimeout(ok,1000)})]);
+  clearInterval(t); rs.forEach(function(x){x.classList.remove("spin")});
+  var m=$("slotMsg");
+  if(!r.ok){ m.className="msg lose"; m.textContent=r.error; busy=false; return; }
+  r.data.rodillos.forEach(function(s,i){rs[i].textContent=s});
+  credits=r.data.creditos; $("bal").textContent=credits;
+  if(r.data.premio){m.className="msg win";m.textContent="Ganaste "+r.data.premio+" créditos."}
+  else{m.className="msg lose";m.textContent="Sin premio. Intenta otra vez."}
+  busy=false;
+};
+
+/* Ruleta */
+document.querySelectorAll("[data-c]").forEach(function(b){
+  b.onclick=async function(){
+    var r=await api("/jugar",{juego:"ruleta",color:b.dataset.c}), m=$("rouMsg");
+    if(!r.ok){ m.className="msg lose"; m.textContent=r.error; return; }
+    var d=r.data, ball=$("ball"); ball.textContent=d.numero;
+    ball.style.background=d.color==="rojo"?"#8a2338":d.color==="negro"?"#0a0a0a":"#1f6b3a";
+    credits=d.creditos; $("bal").textContent=credits;
+    if(d.premio){m.className="msg win";m.textContent="Salió "+d.numero+" ("+d.color+"). Ganaste 100."}
+    else{m.className="msg lose";m.textContent="Salió "+d.numero+" ("+d.color+"). Perdiste 50."}
+  };
+});
+</script>
+</body>
+</html>
