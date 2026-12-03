@@ -66,3 +66,9 @@ Si anteriormente guardaste registros de prueba en la tabla `atlanty_app_state`, 
 4. Comprueba `https://TU-DOMINIO/api/health`: debe responder `status: ok`, `database: connected` y `schema: ready`.
 
 Los registros se guardan en `clients`, `promotions`, `incidents`, `customer_visits` y `financial_movements`. La columna `payload` conserva todos los campos que utiliza la interfaz y `app_id` relaciona cada registro con su identificador del frontend. `atlanty_app_state` se conserva como respaldo histórico.
+
+## Servicios del portal
+
+El servidor prepara las tablas de catálogo, chat y revisión de recargas al arrancar. Si el usuario de PostgreSQL de Render carece de permisos para preparar el esquema, ejecuta `database/portal-services.sql` en el SQL Editor del mismo proyecto y comprueba los permisos del usuario del servicio.
+
+Los clientes pueden usar **Mi cuenta** para registrar una referencia de pago y elegir un área de atención. Caja y Administración revisan las referencias en **Recargas del portal**. La aprobación registra la verificación de Caja. Los importes de esas solicitudes están en soles y separados de los créditos del juego.

@@ -10,7 +10,7 @@ function openIncidentForm(id){
   const overlay=document.createElement('div');
   overlay.className='modal-backdrop';
   const opts=(array,value)=>array.map(o=>`<option value="${esc(o)}" ${o===value?'selected':''}>${esc(o)}</option>`).join('');
-  overlay.innerHTML=`<div class="modal wide"><div class="modal-header"><div><div class="eyebrow">ATLANTIC CITY · MESA DE AYUDA</div><h2>${id?'Actualizar incidencia':'Registrar nueva incidencia'}</h2><p class="sub">Datos de atención, prioridad y seguimiento.</p></div><button class="ghost" id="close">✕</button></div><form id="incident-form"><div class="form-grid"><div class="form-section">01 · Cliente y contacto</div><div class="field"><label>Cliente *</label><select name="clientId" id="incident-client" required><option value="">Selecciona cliente</option>${db.clients.map(c=>`<option value="${c.id}" ${
+  overlay.innerHTML=`<div class="modal wide"><div class="modal-header"><div><div class="eyebrow">ATLANTY CITY · MESA DE AYUDA</div><h2>${id?'Actualizar incidencia':'Registrar nueva incidencia'}</h2><p class="sub">Datos de atención, prioridad y seguimiento.</p></div><button class="ghost" id="close">✕</button></div><form id="incident-form"><div class="form-grid"><div class="form-section">01 · Cliente y contacto</div><div class="field"><label>Cliente *</label><select name="clientId" id="incident-client" required><option value="">Selecciona cliente</option>${db.clients.map(c=>`<option value="${c.id}" ${
     c.id===Number(existing.clientId||client?.id)?'selected':''
   }
   >${

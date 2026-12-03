@@ -1,4 +1,4 @@
 /* Helpers de presentación compartidos por las vistas. */
-const heading=(title,sub,action='')=>`<div class="heading"><div><div class="eyebrow">ATLANTIC CITY · CASINO ERP / CRM</div><h1>${title}</h1><p>${sub}</p></div><div class="heading-actions">${action}</div></div>`;
+const heading=(title,sub,action='')=>`<div class="heading"><div><div class="eyebrow">ATLANTY CITY · CASINO ERP / CRM</div><h1>${title}</h1><p>${sub}</p></div><div class="heading-actions">${action}</div></div>`;
 const metric=(name,val,foot,acc='var(--blue)',ico='◈')=>`<article class="metric" style="--accent:${acc}"><span class="metric-icon">${ico}</span><div class="metric-label">${name}</div><div class="metric-value">${val}</div><div class="metric-foot">${foot}</div></article>`;
 function table(headers,rows){return `<div class="table-scroll"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${headers.length}" class="empty">No se encontraron registros</td></tr>`}</tbody></table></div>`}

@@ -369,10 +369,28 @@ async function preparePortal() {
 
 const portalReady = preparePortal();
 
+const portalServicesReady = (async () => {
+  if (!await portalReady) return false;
+  try {
+    const migration = readFileSync(path.join(__dirname, 'database', 'portal-services.sql'), 'utf8');
+    await pool.query(`SELECT pg_advisory_xact_lock(72159, 2); ${migration}`);
+    return true;
+  } catch (error) {
+    console.error('No se pudieron preparar los servicios del portal:', error.code || error.message);
+    return false;
+  }
+})();
+require('./server/portal-services').crmServices(app, pool, requireAuth, requireModule, portalServicesReady);
+
+
 /* ---------- Frontend ---------- */
 app.use('/api/portal', async (req, res, next) => {
   if (!pool || !process.env.PORTAL_SECRET || process.env.PORTAL_SECRET.length < 24) return res.status(503).json({error:'Portal no configurado.'});
   if (!await portalReady) return res.status(503).json({ error: 'El portal no está disponible temporalmente.' });
+  res.locals.portalServicesReady = await portalServicesReady;
+  if (!res.locals.portalServicesReady && /^\/(support|recharges)(?:\/|$)/.test(req.path)) {
+    return res.status(503).json({ error: 'Este servicio no está disponible temporalmente.' });
+  }
   return require('./server/portal-rautes')(req,res,next);
 });
 app.use('/api', (_req,res) => res.status(404).json({error:'Ruta no encontrada.'}));
@@ -383,6 +401,7 @@ app.get(['/login', '/registro'], (req, res, next) => {
 });
 app.get(['/', '/registro', '/login', '/juegos', '/mi-cuenta'], (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'portal.html')));
+app.get('/solitario', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'solitaire.html')));
 app.get('/admin/login', (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (readSession(req)) return res.redirect('/admin/dashboard');

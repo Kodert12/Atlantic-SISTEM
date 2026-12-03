@@ -1,0 +1,23 @@
+.solitaire-heading h1 { font-size: clamp(3rem, 6vw, 5rem); }
+.solitaire-board { --card-width: 64px; }
+.solitaire-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
+.solitaire-foundations { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.solitaire-tableau { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.solitaire-column { min-width: 0; }
+.solitaire-card {
+  display: grid; place-items: center; width: min(var(--card-width), 100%); min-height: 44px;
+  padding: 0; border: 1px solid #87949f; border-radius: 6px; font-size: .85rem;
+  background: #f1eee6; color: #222833;
+}
+.solitaire-card.is-red { color: #a02740; }
+.solitaire-card.face-down { background: #415669; color: #fff; }
+.solitaire-card.empty { background: transparent; color: #d9c191; border-style: dashed; }
+.solitaire-card.is-selected { outline: 2px solid var(--brass); outline-offset: 1px; }
+.solitaire-foundations .solitaire-card, #waste .solitaire-card { width: var(--card-width); }
+.solitaire-column .solitaire-card + .solitaire-card { margin-top: 3px; }
+@media (max-width: 480px) {
+  .solitaire-board { --card-width: 44px; padding: 10px; }
+  .solitaire-tableau { gap: 3px; }
+  .solitaire-foundations { width: 100%; margin: 0; }
+  .solitaire-card { font-size: .72rem; }
+}

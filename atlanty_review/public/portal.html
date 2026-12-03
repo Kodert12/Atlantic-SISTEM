@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Atlantic One · Sala de juegos</title>
-<meta name="description" content="Explora la ruleta y las tragamonedas de Atlantic One con créditos de demostración.">
+<title>ATLANTY CITY · Sala de juegos</title>
+<meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
 <link rel="stylesheet" href="/assets/css/portal.css">
 </head>
 <body>
 <header class="site-header">
   <div class="site-header-inner">
-    <a class="brand" href="/" aria-label="Atlantic One, inicio"><span class="brand-mark" aria-hidden="true">A</span><span>Atlantic One</span></a>
+    <a class="brand" href="/" aria-label="ATLANTY CITY, inicio"><span class="brand-mark" aria-hidden="true">A</span><span>ATLANTY CITY</span></a>
     <nav aria-label="Navegación principal">
       <a id="nav-games" class="nav-games" href="/#catalogo">Juegos</a>
       <a id="guest-login" href="/login" class="hide">Ingresar</a>
@@ -125,6 +125,11 @@
     </div>
   </div>
 
+  <div class="panel account-service">
+    <h2>Solitario</h2>
+    <p class="muted">Ordena los cuatro palos en una partida sin apuestas.</p>
+    <div class="row"><a class="button button-primary" href="/solitario">Jugar solitario</a></div>
+  </div>
 </section>
 
 <section id="profile" class="panel profile hide" aria-labelledby="profile-title">
@@ -143,9 +148,47 @@
     <p id="profile-status" class="profile-status" role="status"></p>
     <div class="row"><button type="submit">Guardar cambios</button><a class="button button-quiet" href="/juegos">Volver a juegos</a></div>
   </form>
+  <section class="account-service" aria-labelledby="recharges-title">
+    <h2 id="recharges-title">Recargas en soles</h2>
+    <p class="muted">Si ya realizaste un pago, registra la referencia para que Caja lo verifique. Límite diario de solicitudes de S/ 500.</p>
+    <form id="recharge-form" class="access-fields">
+      <div><label for="recharge-amount">Importe (S/)</label><input id="recharge-amount" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" required></div>
+      <div><label for="recharge-reference">Referencia de pago</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
+      <div class="wide row"><button type="submit">Enviar a Caja</button><button id="recharge-refresh" type="button" class="alt">Actualizar estado</button></div>
+    </form>
+    <p id="recharge-status" role="status"></p>
+    <ul id="recharge-list" class="service-list"></ul>
+  </section>
+  <section class="account-service" aria-labelledby="support-title">
+    <h2 id="support-title">Chat de ayuda</h2>
+    <label for="support-team">¿Con quién quieres hablar?</label>
+    <select id="support-team">
+      <option value="atencion">Atención al cliente</option>
+      <option value="caja">Caja</option>
+      <option value="membresias">Membresías</option>
+    </select>
+    <p class="muted">El asistente confirma el envío y el equipo elegido responde aquí.</p>
+    <div id="support-messages" class="service-list" aria-live="polite"></div>
+    <form id="support-form">
+      <label for="support-text">Mensaje</label>
+      <textarea id="support-text" rows="3" maxlength="1500" required></textarea>
+      <div class="row"><button type="submit">Enviar mensaje</button><button id="support-refresh" type="button" class="alt">Ver respuestas</button></div>
+    </form>
+    <p id="support-status" role="status"></p>
+  </section>
+  <section class="account-service" aria-labelledby="membership-title">
+    <h2 id="membership-title">Elige una membresía</h2>
+    <p class="muted">Envía tu elección al equipo de Membresías para consultar el precio y la activación.</p>
+    <form id="membership-request">
+      <label for="membership-plan">Plan de interés</label>
+      <select id="membership-plan"><option>Silver</option><option>Gold</option><option>Platinum</option></select>
+      <div class="row"><button type="submit">Solicitar información</button></div>
+    </form>
+    <p id="membership-result" role="status"></p>
+  </section>
 </section>
 </main>
-<footer class="site-footer"><span>Atlantic One</span><span>Créditos de demostración sin valor monetario.</span></footer>
+<footer class="site-footer"><span>ATLANTY CITY</span><span>Créditos de demostración sin valor monetario.</span></footer>
 
 <script>
 var $ = function(id){return document.getElementById(id)};
@@ -212,7 +255,13 @@ function entrar(d){
   credits = d.creditos;
   $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
   $("bal").textContent = credits;
-  show(location.pathname === "/mi-cuenta" ? "profile" : "lobby");
+  if (location.pathname === "/mi-cuenta") {
+    show("profile");
+    loadSupport();
+    loadRecharges();
+  } else {
+    show("lobby");
+  }
 }
 function salirLocal() {
   token = null;
@@ -291,6 +340,94 @@ $("profile-form").onsubmit = async function(event) {
   } finally {
     button.disabled = false;
   }
+};
+
+const soles = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
+const supportSenders = { cliente: "Tú", equipo: "Equipo", asistente: "Asistente" };
+
+function renderSupport(rows) {
+  const log = $("support-messages");
+  const items = rows.map(row => {
+    const item = document.createElement("p");
+    item.textContent = `${supportSenders[row.sender]}: ${row.body}`;
+    return item;
+  });
+  log.replaceChildren(...items);
+  if (!items.length) log.textContent = "Todavía no hay mensajes para esta área.";
+}
+
+async function loadSupport() {
+  const team = $("support-team").value;
+  const result = await api("/support/" + team);
+  if (team !== $("support-team").value) return;
+  $("support-status").textContent = result.ok ? "" : result.error;
+  if (result.ok) renderSupport(result.data);
+}
+
+$("support-team").onchange = loadSupport;
+$("support-refresh").onclick = loadSupport;
+$("support-form").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const team = $("support-team").value;
+  button.disabled = true;
+  try {
+    const result = await api("/support/" + team, { message: $("support-text").value });
+    $("support-status").textContent = result.ok ? "Mensaje enviado." : result.error;
+    if (result.ok) {
+      $("support-text").value = "";
+      if (team === $("support-team").value) renderSupport(result.data);
+    }
+  } finally { button.disabled = false; }
+};
+
+$("membership-request").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button");
+  button.disabled = true;
+  try {
+    const result = await api("/support/membresias", { message: "Quisiera información para activar la membresía " + $("membership-plan").value + "." });
+    $("membership-result").textContent = result.ok ? "Solicitud enviada. Consulta las respuestas en el chat de Membresías." : result.error;
+    if (result.ok && $("support-team").value === "membresias") renderSupport(result.data);
+  } finally { button.disabled = false; }
+};
+
+async function loadRecharges() {
+  const result = await api("/recharges");
+  if (!result.ok) {
+    $("recharge-status").textContent = result.error;
+    return;
+  }
+  const items = result.data.map(row => {
+    const item = document.createElement("li");
+    item.textContent = `${soles.format(row.amount_cents / 100)} · ${row.reference} · ${row.status}`;
+    return item;
+  });
+  if (!items.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "Aún no tienes recargas registradas.";
+    items.push(empty);
+  }
+  $("recharge-list").replaceChildren(...items);
+}
+
+$("recharge-refresh").onclick = loadRecharges;
+$("recharge-form").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  try {
+    const result = await api("/recharges", {
+      amount_cents: Math.round($("recharge-amount").valueAsNumber * 100),
+      reference: $("recharge-reference").value
+    });
+    $("recharge-status").textContent = result.ok ? "Solicitud enviada para revisión." : result.error;
+    if (result.ok) {
+      form.reset();
+      await loadRecharges();
+    }
+  } finally { button.disabled = false; }
 };
 
 async function restoreSession() {

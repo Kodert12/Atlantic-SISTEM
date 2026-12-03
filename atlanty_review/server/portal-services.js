@@ -1,0 +1,216 @@
+'use strict';
+
+const teams = {
+  atencion: { role: 'seguridad', reply: 'Tu mensaje llegó a Atención al cliente. El equipo te responderá por aquí.' },
+  caja: { role: 'caja', reply: 'Caja revisará tu consulta. Si es por una recarga, indica su referencia sin enviar claves ni datos de tarjeta.' },
+  membresias: { role: 'marketing', reply: 'El equipo de Membresías te ayudará con planes y beneficios.' }
+};
+
+const messageBody = value => typeof value === 'string' ? value.trim() : '';
+const validMessage = body => body.length > 0 && body.length <= 1500;
+const visibleTeams = role => Object.keys(teams).filter(team => role === 'admin' || teams[team].role === role);
+const LIMIT_CENTS = 50000;
+const TODAY = "(date_trunc('day', now() AT TIME ZONE 'America/Lima') AT TIME ZONE 'America/Lima')";
+
+async function messages(pool, condition, params) {
+  const { rows } = await pool.query(`
+    SELECT * FROM (
+      SELECT m.id, m.sender, m.body, m.created_at
+      FROM public.portal_messages m JOIN public.portal_conversations c ON c.id = m.conversation_id
+      WHERE ${condition} ORDER BY m.id DESC LIMIT 100
+    ) recent ORDER BY id
+  `, params);
+  return rows;
+}
+
+function portalServices(router, pool, customer, limit) {
+  router.get('/support/:team', customer, async (req, res) => {
+    if (!Object.hasOwn(teams, req.params.team)) return res.sendStatus(404);
+    res.json(await messages(pool, 'c.account_id = $1 AND c.team = $2', [req.accountId, req.params.team]));
+  });
+
+  router.post('/support/:team', customer, limit(12, 60000), async (req, res) => {
+    const { team } = req.params;
+    if (!Object.hasOwn(teams, team)) return res.sendStatus(404);
+    const body = messageBody(req.body?.message);
+    if (!validMessage(body)) return res.status(400).json({ error: 'Escribe un mensaje de hasta 1.500 caracteres.' });
+    await pool.query(`
+      WITH thread AS (
+        INSERT INTO public.portal_conversations(account_id, team) VALUES ($1, $2)
+        ON CONFLICT (account_id, team) DO UPDATE SET updated_at = now()
+        RETURNING id
+      )
+      INSERT INTO public.portal_messages(conversation_id, sender, body)
+      SELECT id, 'cliente', $3 FROM thread
+      UNION ALL
+      SELECT id, 'asistente', $4 FROM thread
+      ON CONFLICT DO NOTHING
+    `, [req.accountId, team, body, teams[team].reply]);
+    res.json(await messages(pool, 'c.account_id = $1 AND c.team = $2', [req.accountId, team]));
+  });
+
+  router.get('/recharges', customer, async (req, res) => {
+    const { rows } = await pool.query(`
+      SELECT id, amount_cents, reference, status, created_at
+      FROM public.portal_recharges WHERE account_id = $1 ORDER BY id DESC LIMIT 50
+    `, [req.accountId]);
+    res.json(rows);
+  });
+
+  router.post('/recharges', customer, limit(8, 60000), async (req, res) => {
+    const amount = req.body?.amount_cents;
+    const reference = messageBody(req.body?.reference).toUpperCase();
+    if (!Number.isInteger(amount) || amount < 1 || amount > LIMIT_CENTS || !/^[A-Z0-9-]{4,64}$/.test(reference)) {
+      return res.status(400).json({ error: 'Indica un importe entre S/ 0,01 y S/ 500 y una referencia de pago válida.' });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT id FROM public.portal_accounts WHERE id = $1 FOR UPDATE', [req.accountId]);
+      const { rows: [result] } = await client.query(`
+        SELECT coalesce(sum(amount_cents), 0)::int AS total FROM public.portal_recharges
+        WHERE account_id = $1 AND status <> 'rechazada' AND created_at >= ${TODAY}
+      `, [req.accountId]);
+      if (result.total + amount > LIMIT_CENTS) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Alcanzaste el límite diario de recargas de S/ 500.' });
+      }
+      await client.query('INSERT INTO public.portal_recharges(account_id, amount_cents, reference) VALUES ($1, $2, $3)',
+        [req.accountId, amount, reference]);
+      await client.query('COMMIT');
+      return res.status(201).json({ status: 'pendiente' });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (error.code === '23505') return res.status(409).json({ error: 'La referencia ya fue registrada.' });
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+function crmServices(app, pool, requireAuth, requireModule, ready) {
+  const enabled = async (_req, res, next) => {
+    if (!await ready) return res.status(503).json({ error: 'El módulo del portal no está disponible.' });
+    return next();
+  };
+  app.get('/api/crm/portal/history', requireAuth, requireModule('visits'), enabled, async (_req, res) => {
+    const { rows } = await pool.query(`
+      SELECT p.id, c.name AS client, coalesce(g.name, p.game) AS game, m.name AS machine,
+             p.bet, p.prize, p.created_at
+      FROM public.portal_plays p JOIN public.portal_accounts a ON a.id = p.account_id
+      JOIN public.clients c ON c.id = a.client_id
+      LEFT JOIN public.portal_games g ON g.code = p.game
+      LEFT JOIN public.portal_machines m ON m.game_code = p.game AND m.code = p.machine_code
+      ORDER BY p.id DESC LIMIT 150
+    `);
+    res.json(rows);
+  });
+
+  app.get('/api/crm/portal/support', requireAuth, enabled, async (req, res) => {
+    const { rows } = await pool.query(`
+      SELECT t.id, t.team, c.name AS client, t.updated_at
+      FROM public.portal_conversations t JOIN public.portal_accounts a ON a.id = t.account_id
+      JOIN public.clients c ON c.id = a.client_id
+      WHERE t.team = ANY($1::text[]) ORDER BY t.updated_at DESC LIMIT 100
+    `, [visibleTeams(req.role)]);
+    res.json(rows);
+  });
+
+  app.get('/api/crm/portal/support/:id', requireAuth, enabled, async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id)) return res.sendStatus(404);
+    res.json(await messages(pool, 'c.id = $1 AND c.team = ANY($2::text[])', [req.params.id, visibleTeams(req.role)]));
+  });
+
+  app.post('/api/crm/portal/support/:id', requireAuth, enabled, async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id)) return res.sendStatus(404);
+    const body = messageBody(req.body?.message);
+    if (!validMessage(body)) return res.status(400).json({ error: 'Escribe un mensaje de hasta 1.500 caracteres.' });
+    const result = await pool.query(`
+      WITH thread AS (
+        UPDATE public.portal_conversations SET updated_at = now()
+        WHERE id = $1 AND team = ANY($2::text[]) RETURNING id
+      )
+      INSERT INTO public.portal_messages(conversation_id, sender, body)
+      SELECT id, 'equipo', $3 FROM thread
+    `, [req.params.id, visibleTeams(req.role), body]);
+    if (!result.rowCount) return res.sendStatus(404);
+    return res.status(201).json({ status: 'enviado' });
+  });
+
+  app.get('/api/crm/portal/balances', requireAuth, requireModule('transactions'), enabled, async (req, res) => {
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+    const { rows } = await pool.query(`
+      WITH accounts AS (
+        SELECT a.id, c.name AS client, a.email, a.credits
+        FROM public.portal_accounts a JOIN public.clients c ON c.id = a.client_id
+        WHERE strpos(lower(c.name), lower($1)) > 0 OR strpos(lower(a.email), lower($1)) > 0
+        ORDER BY lower(c.name), a.id
+        LIMIT 100
+      )
+      SELECT a.id, a.client, a.email, a.credits,
+             coalesce(plays.bet, 0) AS wagered_credits,
+             coalesce(plays.prize, 0) AS prize_credits,
+             coalesce(plays.bet - plays.prize, 0) AS net_credits,
+             coalesce(recharges.approved, 0) AS approved_cents,
+             coalesce(recharges.pending, 0) AS pending_cents
+      FROM accounts a
+      LEFT JOIN LATERAL (
+        SELECT sum(p.bet) AS bet, sum(p.prize) AS prize
+        FROM public.portal_plays p WHERE p.account_id = a.id
+      ) plays ON true
+      LEFT JOIN LATERAL (
+        SELECT sum(r.amount_cents) FILTER (WHERE r.status = 'aprobada') AS approved,
+               sum(r.amount_cents) FILTER (WHERE r.status = 'pendiente') AS pending
+        FROM public.portal_recharges r WHERE r.account_id = a.id
+      ) recharges ON true
+      ORDER BY lower(a.client), a.id
+    `, [search]);
+    res.json(rows);
+  });
+
+  app.get('/api/crm/portal/recharges', requireAuth, requireModule('transactions'), enabled, async (_req, res) => {
+    const { rows } = await pool.query(`
+      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.status, r.created_at
+      FROM public.portal_recharges r JOIN public.portal_accounts a ON a.id = r.account_id
+      JOIN public.clients c ON c.id = a.client_id
+      ORDER BY (r.status = 'pendiente') DESC, r.id DESC LIMIT 150
+    `);
+    res.json(rows);
+  });
+
+  app.patch('/api/crm/portal/recharges/:id', requireAuth, requireModule('transactions', 'rw'), enabled, async (req, res) => {
+    const status = req.body?.status;
+    if (!['aprobada', 'rechazada'].includes(status) || !/^\d{1,18}$/.test(req.params.id)) return res.sendStatus(400);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`
+        SELECT a.id FROM public.portal_accounts a JOIN public.portal_recharges r ON r.account_id = a.id
+        WHERE r.id = $1 FOR UPDATE OF a
+      `, [req.params.id]);
+
+      const { rows: [result] } = await client.query(`
+        UPDATE public.portal_recharges AS r SET status = $2, reviewed_at = now(), reviewed_by = $3
+        WHERE id = $1 AND status = 'pendiente'
+          AND ($2 = 'rechazada' OR r.amount_cents + (
+            SELECT coalesce(sum(previous.amount_cents), 0)
+            FROM public.portal_recharges previous
+            WHERE previous.account_id = r.account_id AND previous.status = 'aprobada'
+              AND previous.reviewed_at >= ${TODAY}
+          ) <= $4)
+        RETURNING r.id
+      `, [req.params.id, status, req.user, LIMIT_CENTS]);
+      await client.query('COMMIT');
+      if (!result) return res.status(409).json({ error: 'La solicitud ya se revisó, no existe o excede el límite diario de S/ 500.' });
+      return res.json({ status });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+module.exports = { portalServices, crmServices };

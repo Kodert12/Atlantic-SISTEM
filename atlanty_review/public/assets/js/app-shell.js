@@ -3,7 +3,8 @@ const ROUTES = [
   ['dashboard', 'Dashboard'], ['clients', 'Clientes'], ['members', 'Membresías'],
   ['visits', 'Visitas y juegos'], ['finance', 'Caja y finanzas'],
   ['promos', 'Promociones'], ['incidents', 'Incidencias'],
-  ['reports', 'Reportes'], ['settings', 'Configuración']
+  ['reports', 'Reportes'], ['settings', 'Configuración'], ['portal-activity', 'Actividad del portal'],
+  ['portal-balances', 'Saldos del portal'], ['portal-recharges', 'Recargas del portal'], ['portal-support', 'Chat del portal']
 ];
 
 // Rol y permisos de la sesión actual (los entrega el servidor al iniciar sesión).
@@ -20,6 +21,10 @@ const ROUTE_PERMISSION = {
   promos: 'promos',
   incidents: 'incidents',
   reports: null,
+  'portal-activity': 'visits',
+  'portal-balances': 'transactions',
+  'portal-recharges': 'transactions',
+  'portal-support': null,
   settings: 'users' // solo administradores
 };
 
@@ -47,7 +52,7 @@ function render() {
   if (!canViewRoute(page)) page = 'dashboard';
 
   const current = ROUTES.find(([key]) => key === page);
-  $('#current-breadcrumb').textContent = `Atlantic One / ${current ? current[1] : 'Dashboard'}`;
+  $('#current-breadcrumb').textContent = `ATLANTY CITY / ${current ? current[1] : 'Dashboard'}`;
   $('#current-user').textContent = user;
   document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
     const allowed = canViewRoute(button.dataset.route);

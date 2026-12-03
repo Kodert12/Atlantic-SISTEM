@@ -1,0 +1,129 @@
+const portalTeamNames = { atencion: 'Atención al cliente', caja: 'Caja', membresias: 'Membresías' };
+const portalDate = value => new Date(value).toLocaleString('es-PE', { timeZone: 'America/Lima' });
+
+async function fetchPortalCRM(path, method = 'GET', body) {
+  const response = await fetch('/api/crm/portal/' + path, {
+    method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
+  return result;
+}
+
+async function renderPortalActivity(view) {
+  view.innerHTML = heading('Actividad del portal', 'Últimas 150 partidas de demostración.') +
+    '<div class="panel" id="portal-activity-list">Cargando…</div>';
+  const panel = view.querySelector('#portal-activity-list');
+  try {
+    const rows = await fetchPortalCRM('history');
+    if (!panel.isConnected) return;
+    panel.innerHTML = table(['Cliente', 'Juego', 'Máquina', 'Apuesta (créditos)', 'Premio (créditos)', 'Fecha'],
+      rows.map(row => `<tr><td>${esc(row.client)}</td><td>${esc(row.game)}</td><td>${esc(row.machine || 'Sin registrar')}</td>
+      <td>${esc(row.bet)}</td><td>${esc(row.prize)}</td><td>${esc(portalDate(row.created_at))}</td></tr>`));
+  } catch (error) { panel.textContent = error.message; }
+}
+
+function renderPortalBalances(view) {
+  view.innerHTML = heading('Saldos del portal', 'Consulta las apuestas y los créditos disponibles de cada cliente.') + `
+    <div class="panel">
+      <form id="portal-balance-search" class="toolbar">
+        <label for="portal-balance-query">Nombre o correo</label>
+        <input type="search" id="portal-balance-query" maxlength="120">
+        <button class="primary" type="submit">Consultar</button>
+      </form>
+      <div id="portal-balance-list" aria-live="polite">Cargando…</div>
+      <p class="sub">El consumo neto es lo apostado menos los premios. Los importes en soles muestran recargas, separadas del saldo de créditos.</p>
+    </div>`;
+  const form = view.querySelector('#portal-balance-search');
+  const button = form.querySelector('button');
+  const list = view.querySelector('#portal-balance-list');
+  const credits = new Intl.NumberFormat('es-PE');
+  async function refresh() {
+    button.disabled = true;
+    list.textContent = 'Cargando…';
+    try {
+      const query = new URLSearchParams({ q: form.querySelector('input').value });
+      const rows = await fetchPortalCRM('balances?' + query);
+      if (!list.isConnected) return;
+      if (!rows.length) {
+        list.textContent = 'No hay cuentas del portal que coincidan.';
+        return;
+      }
+      list.innerHTML = table(['Cliente', 'Saldo actual (créditos)', 'Apostado (créditos)', 'Premios (créditos)',
+        'Consumo neto (créditos)', 'Recargas aprobadas', 'Recargas pendientes'],
+        rows.map(row => `<tr><td><b>${esc(row.client)}</b><div class="sub">${esc(row.email)}</div></td>
+          <td>${credits.format(row.credits)}</td><td>${credits.format(row.wagered_credits)}</td>
+          <td>${credits.format(row.prize_credits)}</td><td>${credits.format(row.net_credits)}</td>
+          <td>${money(row.approved_cents / 100)}</td><td>${money(row.pending_cents / 100)}</td></tr>`));
+    } catch (error) { list.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+  form.onsubmit = event => { event.preventDefault(); refresh(); };
+  refresh();
+}
+
+async function renderPortalRecharges(view) {
+  view.innerHTML = heading('Recargas del portal', 'Contrasta cada referencia con el pago recibido antes de aprobarla.') +
+    '<div class="panel" id="portal-recharge-list">Cargando…</div>';
+  const panel = view.querySelector('#portal-recharge-list');
+  try {
+    const rows = await fetchPortalCRM('recharges');
+    if (!panel.isConnected) return;
+    panel.innerHTML = table(['Cliente', 'Importe', 'Referencia', 'Estado', 'Fecha', 'Revisión'],
+      rows.map(row => `<tr><td>${esc(row.client)}</td><td>${money(row.amount_cents / 100)}</td><td>${esc(row.reference)}</td>
+        <td>${esc(row.status)}</td><td>${esc(portalDate(row.created_at))}</td><td>${row.status === 'pendiente' && canEditRoute('portal-recharges')
+      ? `<button class="light" data-review="aprobada" data-id="${esc(row.id)}">Aprobar</button>
+         <button class="light" data-review="rechazada" data-id="${esc(row.id)}">Rechazar</button>` : '—'}</td></tr>`));
+    panel.querySelectorAll('[data-review]').forEach(button => {
+      button.onclick = async () => {
+        if (button.dataset.review === 'aprobada' && !window.confirm('¿Confirmaste que el pago fue recibido en Caja?')) return;
+        button.disabled = true;
+        try {
+          await fetchPortalCRM('recharges/' + button.dataset.id, 'PATCH', { status: button.dataset.review });
+          if (panel.isConnected) renderPortalRecharges(view);
+        } catch (error) { toast(error.message); }
+        finally { button.disabled = false; }
+      };
+    });
+  } catch (error) { panel.textContent = error.message; }
+}
+
+async function renderPortalSupport(view) {
+  view.innerHTML = heading('Chat del portal', 'Responde las conversaciones de las áreas que atiendes.') +
+    '<div class="panel"><label for="portal-thread">Conversación</label><select id="portal-thread"><option value="">Selecciona…</option></select><div id="portal-messages" aria-live="polite"></div><form id="portal-reply" hidden><label for="portal-reply-text">Tu respuesta</label><textarea id="portal-reply-text" rows="3" maxlength="1500" required></textarea><button class="primary">Enviar respuesta</button></form><button type="button" class="light" id="portal-refresh">Actualizar conversaciones</button></div>';
+  const select = view.querySelector('#portal-thread');
+  const log = view.querySelector('#portal-messages');
+  const form = view.querySelector('#portal-reply');
+  const input = view.querySelector('#portal-reply-text');
+  view.querySelector('#portal-refresh').onclick = () => renderPortalSupport(view);
+  try {
+    const threads = await fetchPortalCRM('support');
+    if (!select.isConnected) return;
+    threads.forEach(thread => select.add(new Option(`${thread.client} · ${portalTeamNames[thread.team]}`, thread.id)));
+    if (!threads.length) log.textContent = 'Todavía no tienes conversaciones.';
+  } catch (error) { log.textContent = error.message; }
+  async function refreshThread() {
+    const id = select.value;
+    form.hidden = true;
+    log.textContent = '';
+    if (!id) return;
+    try {
+      const messages = await fetchPortalCRM('support/' + id);
+      if (select.value !== id) return;
+      log.innerHTML = messages.map(row => `<p><b>${esc(row.sender)}:</b> ${esc(row.body)}</p>`).join('');
+      form.hidden = false;
+    } catch (error) { log.textContent = error.message; }
+  }
+  select.onchange = refreshThread;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      await fetchPortalCRM('support/' + select.value, 'POST', { message: input.value });
+      input.value = '';
+      await refreshThread();
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  };
+}

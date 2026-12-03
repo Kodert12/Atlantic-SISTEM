@@ -210,6 +210,7 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
 
   try {
     // El saldo y el historial se guardan juntos. El UPDATE bloquea la fila al jugar en paralelo.
+    const hasCatalog = res.locals.portalServicesReady;
     const { rows } = await pool.query(`
       WITH saldo AS (
         UPDATE public.portal_accounts
@@ -217,8 +218,12 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
         WHERE id = $1 AND credits >= $2
         RETURNING id, credits
       ), partida AS (
-        INSERT INTO public.portal_plays (account_id, game, bet, prize, result)
-        SELECT id, $4, $2, $3, $5::jsonb FROM saldo
+        INSERT INTO public.portal_plays (account_id, game, bet, prize, result${hasCatalog ? ', machine_code' : ''})
+        SELECT id, $4, $2, $3, $5::jsonb${hasCatalog ? `, (
+          SELECT m.code FROM public.portal_machines m
+          JOIN public.portal_games g ON g.code = m.game_code
+          WHERE m.game_code = $4 AND m.enabled AND g.enabled ORDER BY m.code LIMIT 1
+        )` : ''} FROM saldo
         RETURNING account_id
       )
       SELECT credits FROM saldo JOIN partida ON partida.account_id = saldo.id
@@ -227,5 +232,7 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
     res.json({ ...resultado, apuesta, premio, creditos: rows[0].credits });
   } catch (e) { console.error('jugar portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
+
+require('./portal-services').portalServices(router, pool, requiereSesion, limitar);
 
 module.exports = router;

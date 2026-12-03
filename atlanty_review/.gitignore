@@ -6,4 +6,5 @@ node_modules/
 .vscode/
 /database/*
 !/database/portal.sql
+!/database/portal-services.sql
 render.yml

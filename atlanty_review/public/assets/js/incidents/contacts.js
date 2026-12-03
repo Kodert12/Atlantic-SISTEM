@@ -28,7 +28,7 @@ function openIncidentWhatsApp(id){
     toast('Registra un teléfono válido con código de país');
     return
   }
-  const msg=`Hola ${x.client}, le escribimos del área de atención del Casino Atlantic City sobre su caso #${String(x.id).padStart(4,'0')} (${x.type}). Queremos darle seguimiento. ¿Podemos continuar por este medio?`;
+  const msg=`Hola ${x.client}, le escribimos del área de atención del Casino ATLANTY CITY sobre su caso #${String(x.id).padStart(4,'0')} (${x.type}). Queremos darle seguimiento. ¿Podemos continuar por este medio?`;
   window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
   toast('WhatsApp abierto: revisa y envía el mensaje allí')
 }
