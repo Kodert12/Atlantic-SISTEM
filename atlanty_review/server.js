@@ -120,12 +120,22 @@ function readSession(req) {
     return data.exp > Date.now() && Object.hasOwn(ROLES, data.role) ? data : null;
   } catch { return null; }
 }
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   const session = readSession(req);
   if (!session) return res.status(401).json({ error: 'Tu sesión venció. Inicia sesión nuevamente.' });
   req.user = session.username;
   req.role = session.role;
-  req.permissions = ROLES[session.role];
+  if (!(session.role === 'admin' && adminUsername && adminPassword && session.username === adminUsername)) {
+    try {
+      const { rows: [staff] } = await pool.query(
+        'SELECT role FROM public.atlanty_users WHERE username = $1 AND active', [session.username]);
+      if (!staff || !Object.hasOwn(ROLES, staff.role)) return res.status(401).json({ error: 'La cuenta no está activa.' });
+      req.role = staff.role;
+    } catch (error) {
+      return next(error);
+    }
+  }
+  req.permissions = ROLES[req.role];
   next();
 }
 function requireModule(moduleName, level = 'r') {
@@ -225,13 +235,22 @@ async function readCollection(client, key) {
   const { rows } = await client.query(`SELECT * FROM public.${table} ORDER BY id`);
   return rows.map(payloadFromRow);
 }
-async function writeCollection(client, key, records) {
+async function writeCollection(client, key, records, isAdmin) {
   const table = TABLES[key];
   if (key === "visits" || key === "transactions") records = records.filter(row => !/^-\d+$/.test(String(row.id)));
   const ids = records.map((r, i) => String(r.id ?? `legacy-${i + 1}`));
-  // Se sincroniza solo el módulo editable por el usuario. Los registros ajenos
-  // a esta aplicación (app_id NULL) nunca se eliminan.
-  await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))${['clients','visits','transactions'].includes(key) ? " AND app_id NOT LIKE '-%'" : ''}`, [ids]);
+  if (isAdmin) {
+    await client.query(`DELETE FROM public.${table} WHERE app_id IS NOT NULL AND NOT (app_id = ANY($1::text[]))${['clients','visits','transactions'].includes(key) ? " AND app_id NOT LIKE '-%'" : ''}`, [ids]);
+  } else {
+    const { rows } = await client.query(
+      `SELECT app_id FROM public.${table} WHERE app_id = ANY($1::text[]) FOR UPDATE`, [ids]);
+    const existing = new Set(rows.map(row => row.app_id));
+    if (ids.some(id => !existing.has(id))) {
+      const error = new Error('Esta gerencia solo puede editar registros existentes.');
+      error.status = 403;
+      throw error;
+    }
+  }
   for (let i = 0; i < records.length; i++) {
     const r = records[i] || {};
     const appId = ids[i];
@@ -290,11 +309,12 @@ app.put('/api/state', requireAuth, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const key of editable) if (Array.isArray(state[key])) await writeCollection(client,key,state[key]);
+    for (const key of editable) if (Array.isArray(state[key])) await writeCollection(client,key,state[key],req.role === 'admin');
     await client.query('COMMIT');
     res.json({ saved: true, storage: 'tables', updatedAt: new Date().toISOString() });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
+    if (error.status === 403) return res.status(403).json({ error: error.message });
     console.error('No se pudo guardar en tablas:', error.message);
     res.status(500).json({ error: 'No se pudieron guardar los datos en las tablas de Supabase.' });
   } finally { client.release(); }

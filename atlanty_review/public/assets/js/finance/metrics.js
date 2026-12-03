@@ -18,7 +18,7 @@ function visitWin(v){
 
 // summary — metrics.js
 function summary(day){
-  const vs=db.visits.filter(v=>v.date===day),tx=db.transactions.filter(t=>t.date===day),buyin=vs.reduce((a,v)=>a+Number(v.buyin||0),0),cashout=vs.reduce((a,v)=>a+Number(v.cashout||0),0),services=vs.reduce((a,v)=>a+Number(v.services||0),0),other=tx.filter(t=>t.type==='income' && t.source!=='portal').reduce((a,t)=>a+Number(t.amount||0),0),expense=tx.filter(t=>t.type==='expense').reduce((a,t)=>a+Number(t.amount||0),0),gaming=buyin-cashout;
+  const vs=db.visits.filter(v=>v.date===day),tx=db.transactions.filter(t=>t.date===day),buyin=vs.reduce((a,v)=>a+Number(v.buyin||0),0),cashout=vs.reduce((a,v)=>a+Number(v.cashout||0),0),services=vs.reduce((a,v)=>a+Number(v.services||0),0),other=tx.filter(t=>t.type==='income').reduce((a,t)=>a+Number(t.amount||0),0),expense=tx.filter(t=>t.type==='expense').reduce((a,t)=>a+Number(t.amount||0),0),gaming=buyin-cashout;
   return {
     date:day,buyin,cashout,services,other,gaming,income:gaming+services+other,expense,net:gaming+services+other-expense,spent:buyin+services,visits:vs.length
   }

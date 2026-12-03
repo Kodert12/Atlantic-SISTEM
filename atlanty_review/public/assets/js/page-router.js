@@ -21,4 +21,10 @@ function renderPage() {
   if (!container) return;
   const renderer = PAGE_RENDERERS[page] || renderDashboard;
   renderer(container);
+  if (atlantySession.role !== 'admin') {
+    container.querySelectorAll('#new, #new-promo, #quick-visit, [data-delete], [data-premove]').forEach(button => button.remove());
+  }
+  if (!canEditRoute(page)) {
+    container.querySelectorAll('[data-edit], [data-membership], [data-pedit]').forEach(button => button.remove());
+  }
 }
