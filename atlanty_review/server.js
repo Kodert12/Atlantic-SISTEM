@@ -260,7 +260,7 @@ app.get('/api/state', requireAuth, async (req, res) => {
   try {
     const result = {};
     for (const key of COLLECTIONS) result[key] = req.permissions[key] ? await readCollection(client,key) : [];
-    if (req.permissions.clients && req.permissions.transactions) {
+    if (req.permissions.clients && req.permissions.transactions && await portalServicesReady) {
       const accounts = await client.query(`
         SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,
                coalesce(sum(r.amount_cents),0) AS funded
