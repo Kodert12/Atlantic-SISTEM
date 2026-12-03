@@ -125,11 +125,6 @@
     </div>
   </div>
 
-  <div class="panel account-service">
-    <h2>Solitario</h2>
-    <p class="muted">Ordena los cuatro palos en una partida sin apuestas.</p>
-    <div class="row"><a class="button button-primary" href="/solitario">Jugar solitario</a></div>
-  </div>
 </section>
 
 <section id="profile" class="panel profile hide" aria-labelledby="profile-title">
@@ -341,21 +336,38 @@ $("profile-form").onsubmit = async function(event) {
 const soles = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
 const supportSenders = { cliente: "Tú", equipo: "Equipo", asistente: "Asistente" };
 
+const supportTime = new Intl.DateTimeFormat("es-PE", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Lima"
+});
+let supportSnapshot = "";
+let supportRequest = 0;
+
 function renderSupport(rows) {
   const log = $("support-messages");
+  const snapshot = JSON.stringify(rows);
+  if (snapshot === supportSnapshot) return;
+  supportSnapshot = snapshot;
+  const followLatest = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const items = rows.map(row => {
-    const item = document.createElement("p");
-    item.textContent = `${supportSenders[row.sender]}: ${row.body}`;
+    const item = document.createElement("article");
+    item.className = row.sender === "cliente" ? "support-message support-own" : "support-message";
+    const label = document.createElement("small");
+    label.textContent = supportSenders[row.sender] + " · " + supportTime.format(new Date(row.created_at));
+    const body = document.createElement("p");
+    body.textContent = row.body;
+    item.append(label, body);
     return item;
   });
   log.replaceChildren(...items);
-  if (!items.length) log.textContent = "Todavía no hay mensajes para esta área.";
+  if (!items.length) log.textContent = "Escribe tu consulta para iniciar la conversación.";
+  if (followLatest) log.scrollTop = log.scrollHeight;
 }
 
 async function loadSupport() {
   const team = $("support-team").value;
+  const request = ++supportRequest;
   const result = await api("/support/" + team);
-  if (team !== $("support-team").value) return;
+  if (request !== supportRequest || !supportPanel.open || team !== $("support-team").value) return;
   $("support-status").textContent = result.ok ? "" : result.error;
   if (result.ok) renderSupport(result.data);
 }
@@ -380,21 +392,40 @@ supportPanel.onkeydown = event => {
   if (event.key === "Escape") supportPanel.close();
 };
 
-$("support-team").onchange = loadSupport;
+$("support-team").onchange = () => {
+  supportSnapshot = "";
+  $("support-messages").textContent = "Cargando conversación…";
+  $("support-status").textContent = "";
+  loadSupport();
+};
+setInterval(() => {
+  if (supportPanel.open && !document.hidden && !$("support-team").disabled) loadSupport();
+}, 15000);
 $("support-refresh").onclick = loadSupport;
 $("support-form").onsubmit = async event => {
   event.preventDefault();
   const button = event.currentTarget.querySelector("button[type=submit]");
   const team = $("support-team").value;
+  ++supportRequest;
   button.disabled = true;
+  $("support-team").disabled = true;
+  $("support-refresh").disabled = true;
+  $("support-text").readOnly = true;
+  $("support-status").textContent = "Enviando…";
   try {
     const result = await api("/support/" + team, { message: $("support-text").value });
     $("support-status").textContent = result.ok ? "Mensaje enviado." : result.error;
     if (result.ok) {
       $("support-text").value = "";
-      if (team === $("support-team").value) renderSupport(result.data);
+      renderSupport(result.data);
+      $("support-messages").scrollTop = $("support-messages").scrollHeight;
     }
-  } finally { button.disabled = false; }
+  } finally {
+    button.disabled = false;
+    $("support-team").disabled = false;
+    $("support-refresh").disabled = false;
+    $("support-text").readOnly = false;
+  }
 };
 
 async function loadRecharges() {

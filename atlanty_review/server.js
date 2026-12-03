@@ -417,7 +417,7 @@ app.get(['/login', '/registro'], (req, res, next) => {
 });
 app.get(['/', '/registro', '/login', '/juegos', '/mi-cuenta'], (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'portal.html')));
-app.get('/solitario', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'solitaire.html')));
+app.get(['/solitario', '/solitaire.html'], (_req, res) => res.redirect('/juegos'));
 app.get('/admin/login', (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (readSession(req)) return res.redirect('/admin/dashboard');

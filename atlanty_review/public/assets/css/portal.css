@@ -272,3 +272,14 @@ input { width: 100%; }
 }
 
 #support-messages { max-height: 25dvh; overflow: auto; overflow-wrap: anywhere; }
+
+.support-message {
+  width: fit-content;
+  max-width: 90%;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #80808022;
+}
+.support-own { margin-left: auto; background: #b98a322b; }
+.support-message p { margin: 4px 0 0; white-space: pre-wrap; }
