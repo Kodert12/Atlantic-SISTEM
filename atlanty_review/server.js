@@ -2,6 +2,7 @@
 
 require('dotenv').config();
 const path = require('node:path');
+const { readFileSync } = require('node:fs');
 const crypto = require('node:crypto');
 const express = require('express');
 const helmet = require('helmet');
@@ -116,7 +117,7 @@ function readSession(req) {
   if (!safeEqual(signature, expected)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return data.exp > Date.now() && ROLES[data.role] ? data : null;
+    return data.exp > Date.now() && Object.hasOwn(ROLES, data.role) ? data : null;
   } catch { return null; }
 }
 function requireAuth(req, res, next) {
@@ -149,11 +150,8 @@ app.get('/api/health', async (_req, res) => {
 });
 
 /* ---------- Sesión ---------- */
-app.post('/api/login', loginLimiter, async (req, res) => {
-  if (!sessionSecret) return res.status(503).json({ error: 'Configura SESSION_SECRET en Render.' });
-  const body = req.body || {};
-  const rawUsername = String(body.username || '');
-  const password = String(body.password || '');
+async function authenticateStaff(rawUsername, password) {
+  if (!sessionSecret || !rawUsername || !password) return null;
   let role = null;
   let name = rawUsername.trim();
 
@@ -168,7 +166,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       const { rows } = await pool.query(
         'SELECT password_hash, role FROM public.atlanty_users WHERE username = $1 AND active', [name]);
       const u = rows[0];
-      if (u && ROLES[u.role]) {
+      if (u && Object.hasOwn(ROLES, u.role)) {
         // Clave local (si existe) o, si el usuario es un correo, Supabase Auth.
         const ok = verifyPassword(password, u.password_hash)
           || (name.includes('@') && await supabaseSignIn(name, password));
@@ -177,11 +175,33 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     } catch (error) { console.error('Error en login:', error.message); }
   }
 
-  if (!role) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
-  res.cookie(cookieName, signSession(name, role), {
+  return role ? { user: name, role, permissions: ROLES[role] } : null;
+}
+
+function respondWithStaffSession(res, staff) {
+  res.cookie(cookieName, signSession(staff.user, staff.role), {
     httpOnly: true, secure: isProduction, sameSite: 'strict', path: '/', maxAge: 12 * 60 * 60 * 1000
   });
-  res.json({ user: name, role, permissions: ROLES[role] });
+  return res.json({ ...staff, redirect: '/admin/dashboard' });
+}
+
+app.post('/api/login', loginLimiter, async (req, res) => {
+  if (!sessionSecret) return res.status(503).json({ error: 'Configura SESSION_SECRET en Render.' });
+  const { username, password } = req.body || {};
+  const staff = await authenticateStaff(String(username || ''), String(password || ''));
+  if (!staff) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  return respondWithStaffSession(res, staff);
+});
+
+app.post('/api/portal/login', loginLimiter, async (req, res, next) => {
+  // El formulario común envía username. Conservamos el login anterior por email.
+  const { username, password } = req.body || {};
+  if (typeof username !== 'string') return next();
+  const staff = await authenticateStaff(username.trim(), String(password || ''));
+  if (staff) return respondWithStaffSession(res, staff);
+  if (!username.includes('@')) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  req.body.email = username;
+  return next();
 });
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: req.user, role: req.role, permissions: req.permissions }));
 app.post('/api/logout', (_req, res) => {
@@ -282,7 +302,7 @@ app.post('/api/users', requireAuth, requireModule('users', 'rw'), async (req, re
   if (!pool) return res.status(503).json({ error: 'La base de datos no está configurada.' });
   const { password, role } = req.body || {};
   const username = cleanUsername(req.body?.username);
-  if (!username || username.length > 50 || typeof password !== 'string' || password.length < 8 || !ROLES[role]) {
+  if (!username || username.length > 50 || typeof password !== 'string' || password.length < 8 || !Object.hasOwn(ROLES, role)) {
     return res.status(400).json({ error: 'Datos inválidos. La clave debe tener al menos 8 caracteres.' });
   }
   if (adminUsername && username === adminUsername.toLowerCase()) {
@@ -304,7 +324,7 @@ app.patch('/api/users/:id', requireAuth, requireModule('users', 'rw'), async (re
   const id = Number(req.params.id);
   const { role, active, password } = req.body || {};
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Id inválido.' });
-  if (role !== undefined && !ROLES[role]) return res.status(400).json({ error: 'Rol inválido.' });
+  if (role !== undefined && !Object.hasOwn(ROLES, role)) return res.status(400).json({ error: 'Rol inválido.' });
   if (password !== undefined && (typeof password !== 'string' || password.length < 8)) {
     return res.status(400).json({ error: 'La clave debe tener al menos 8 caracteres.' });
   }
@@ -324,15 +344,58 @@ app.patch('/api/users/:id', requireAuth, requireModule('users', 'rw'), async (re
   }
 });
 
+async function preparePortal() {
+  if (!pool || (process.env.PORTAL_SECRET || '').length < 24) return false;
+
+  try {
+    const { rows: [tables] } = await pool.query(`
+      SELECT to_regclass('public.portal_accounts') AS accounts,
+             to_regclass('public.portal_plays') AS plays
+    `);
+    if (!tables.accounts || !tables.plays) {
+      const migration = readFileSync(path.join(__dirname, 'database', 'portal.sql'), 'utf8');
+      await pool.query(`
+        SELECT pg_advisory_xact_lock(72159, 1);
+        ${migration}
+      `);
+      console.log('Tablas del portal preparadas.');
+    }
+    return true;
+  } catch (error) {
+    console.error('No se pudo preparar el esquema del portal:', error.code || error.message);
+    return false;
+  }
+}
+
+const portalReady = preparePortal();
+
 /* ---------- Frontend ---------- */
-app.use('/api/portal', (req, res, next) => {
+app.use('/api/portal', async (req, res, next) => {
   if (!pool || !process.env.PORTAL_SECRET || process.env.PORTAL_SECRET.length < 24) return res.status(503).json({error:'Portal no configurado.'});
+  if (!await portalReady) return res.status(503).json({ error: 'El portal no está disponible temporalmente.' });
   return require('./server/portal-rautes')(req,res,next);
 });
 app.use('/api', (_req,res) => res.status(404).json({error:'Ruta no encontrada.'}));
-app.get(['/', '/registro', '/login', '/juegos'], (_req,res) => res.sendFile(path.join(__dirname,'public','portal.html')));
-app.get(['/admin','/admin/','/admin/dashboard'], (_req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
-app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', dotfiles: 'deny', maxAge: isProduction ? '1h' : 0 }));
+app.get(['/login', '/registro'], (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (readSession(req)) return res.redirect('/admin/dashboard');
+  return next();
+});
+app.get(['/', '/registro', '/login', '/juegos', '/mi-cuenta'], (_req, res) =>
+  res.sendFile(path.join(__dirname, 'public', 'portal.html')));
+app.get('/admin/login', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (readSession(req)) return res.redirect('/admin/dashboard');
+  res.sendFile(path.join(__dirname, 'server', 'admin-login.html'));
+});
+app.get(['/admin', '/admin/dashboard', '/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!readSession(req)) return res.redirect('/admin/login');
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), {
+  index: false, dotfiles: 'deny', maxAge: isProduction ? '1h' : 0
+}));
 app.get('/{*splat}', (_req, res) => res.status(404).send('Página no encontrada')); 
 app.use((err, _req, res, _next) => {
   console.error('Error de solicitud:', err.message);

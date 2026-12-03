@@ -3,8 +3,8 @@
  */
 
 // exportSummary — reports-export.js
-function exportSummary(){
-  const rows=lastDays(7),cols=['Fecha','Visitas','Compras de fichas S/','Canjes y premios S/','Resultado de juego estimado S/','Ventas servicios S/','Otros ingresos S/','Gastos operativos S/','Balance operativo S/'],data=rows.map(x=>[x.date,x.visits,x.buyin.toFixed(2),x.cashout.toFixed(2),x.gaming.toFixed(2),x.services.toFixed(2),x.other.toFixed(2),x.expense.toFixed(2),x.net.toFixed(2)]);
+function exportSummary(days = 7){
+  const rows=lastDays(Number.isInteger(days) ? days : 7),cols=['Fecha','Visitas','Compras de fichas S/','Canjes y premios S/','Resultado de juego estimado S/','Ventas servicios S/','Otros ingresos S/','Gastos operativos S/','Balance operativo S/'],data=rows.map(x=>[x.date,x.visits,x.buyin.toFixed(2),x.cashout.toFixed(2),x.gaming.toFixed(2),x.services.toFixed(2),x.other.toFixed(2),x.expense.toFixed(2),x.net.toFixed(2)]);
   downloadCSV('resumen_operativo_casino',cols,data)
 }
 

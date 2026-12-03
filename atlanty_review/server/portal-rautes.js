@@ -15,7 +15,8 @@ const pool = new Pool({
   ssl: process.env.DATABASE_SSL === 'false' || /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false }
 });
 
-const APUESTA = 50;
+const APUESTA_PREDETERMINADA = 50;
+const APUESTA_MAXIMA = 1000;
 const SESION_MS = 8 * 3600 * 1000;
 
 const router = express.Router();
@@ -73,7 +74,9 @@ async function requiereSesion(req, res, next) {
 }
 async function perfil(accountId) {
   const r = await pool.query(
-    'select c.name as nombre, a.credits as creditos from public.portal_accounts a join public.clients c on c.id = a.client_id where a.id = $1', [accountId]);
+    `SELECT c.name AS nombre, a.email, c.phone AS telefono, a.credits AS creditos
+     FROM public.portal_accounts a JOIN public.clients c ON c.id = a.client_id
+     WHERE a.id = $1`, [accountId]);
   return r.rows[0];
 }
 
@@ -130,35 +133,98 @@ router.get('/me', requiereSesion, async (req, res) => {
   p ? res.json(p) : res.status(401).json({ error: 'Cuenta no encontrada.' });
 });
 
+router.patch('/me', requiereSesion, limitar(8, 60_000), async (req, res) => {
+  const fields = req.body || {};
+  const nombre = typeof fields.nombre === 'string' ? fields.nombre.trim() : '';
+  const email = typeof fields.email === 'string' ? fields.email.trim().toLowerCase() : '';
+  const telefono = typeof fields.telefono === 'string' ? fields.telefono.trim() : '';
+  const actual = typeof fields.passwordActual === 'string' ? fields.passwordActual.trim() : '';
+  const nueva = typeof fields.passwordNueva === 'string' ? fields.passwordNueva.trim() : '';
+
+  if (!nombre || nombre.length > 120 || !telefono || telefono.length > 30) {
+    return res.status(400).json({ error: 'Escribe un nombre y un teléfono válidos.' });
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) {
+    return res.status(400).json({ error: 'Escribe un correo válido.' });
+  }
+  if (!actual || actual.length > 100 || (fields.passwordNueva && (nueva.length < 8 || nueva.length > 100))) {
+    return res.status(400).json({ error: 'Ingresa tu contraseña actual. La nueva debe tener entre 8 y 100 caracteres.' });
+  }
+
+  try {
+    const { rows: [cuenta] } = await pool.query(
+      'SELECT password_hash FROM public.portal_accounts WHERE id = $1', [req.accountId]);
+    if (!cuenta) return res.status(401).json({ error: 'Cuenta no encontrada.' });
+    if (!await checkPass(actual, cuenta.password_hash)) {
+      return res.status(403).json({ error: 'La contraseña actual es incorrecta.' });
+    }
+
+    const passwordHash = nueva ? await hashPass(nueva) : cuenta.password_hash;
+    // Actualiza la cuenta y su ficha en una sola sentencia.
+    const { rows: [updated] } = await pool.query(`
+      WITH cuenta AS (
+        UPDATE public.portal_accounts SET email = $3, password_hash = $4
+        WHERE id = $1 AND password_hash = $2
+        RETURNING client_id, credits, email
+      )
+      UPDATE public.clients AS cliente
+      SET name = $5, email = cuenta.email, phone = $6, updated_at = now(),
+          payload = CASE WHEN jsonb_typeof(cliente.payload) = 'object' THEN
+            cliente.payload || jsonb_build_object('name', $5::text, 'email', cuenta.email, 'phone', $6::text)
+          ELSE cliente.payload END
+      FROM cuenta WHERE cliente.id = cuenta.client_id
+      RETURNING cliente.name AS nombre, cuenta.email, cliente.phone AS telefono, cuenta.credits AS creditos
+    `, [req.accountId, cuenta.password_hash, email, passwordHash, nombre, telefono]);
+    if (!updated) return res.status(409).json({ error: 'La cuenta cambió. Vuelve a cargar tus datos.' });
+    return res.json(updated);
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: 'Ese correo ya tiene una cuenta.' });
+    console.error('actualizar perfil portal:', error.code || 'error');
+    return res.status(500).json({ error: 'No se pudieron guardar tus datos.' });
+  }
+});
+
 // ---------- jugar: resultado y saldo se calculan solo aquí ----------
 const SIMBOLOS = ['🍒', '🍋', '🔔', '⭐', '7️⃣'];
 const ROJOS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const azar = n => crypto.randomInt(n);
 
 router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
+  const { apuesta = APUESTA_PREDETERMINADA } = req.body || {};
+  if (!Number.isInteger(apuesta) || apuesta < 1 || apuesta > APUESTA_MAXIMA) {
+    return res.status(400).json({ error: `Elige una cantidad entera entre 1 y ${APUESTA_MAXIMA} créditos.` });
+  }
   let premio = 0, resultado, juego;
-  if (req.body.juego === 'tragamonedas') {
+  if (req.body?.juego === 'tragamonedas') {
     juego = 'tragamonedas';
     const r = [azar(5), azar(5), azar(5)].map(i => SIMBOLOS[i]);
-    if (r[0] === r[1] && r[1] === r[2]) premio = r[0] === '7️⃣' ? 1000 : 300;
-    else if (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) premio = 60;
+    if (r[0] === r[1] && r[1] === r[2]) premio = apuesta * (r[0] === '7️⃣' ? 20 : 6);
+    else if (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) premio = Math.floor(apuesta * 6 / 5);
     resultado = { rodillos: r };
-  } else if (req.body.juego === 'ruleta' && ['rojo', 'negro'].includes(req.body.color)) {
+  } else if (req.body?.juego === 'ruleta' && ['rojo', 'negro'].includes(req.body.color)) {
     juego = 'ruleta';
     const n = azar(37), col = n === 0 ? 'verde' : ROJOS.has(n) ? 'rojo' : 'negro';
-    if (col === req.body.color) premio = APUESTA * 2;
+    if (col === req.body.color) premio = apuesta * 2;
     resultado = { numero: n, color: col, eligio: req.body.color };
   } else return res.status(400).json({ error: 'Juego no válido.' });
 
   try {
-    // Un solo UPDATE: descuenta la apuesta, suma el premio y rechaza si no alcanza el saldo.
-    const u = await pool.query(
-      'update public.portal_accounts set credits = credits - $2 + $3 where id = $1 and credits >= $2 returning credits',
-      [req.accountId, APUESTA, premio]);
-    if (!u.rowCount) return res.status(400).json({ error: 'No tienes créditos suficientes.' });
-    await pool.query('insert into public.portal_plays (account_id, game, bet, prize, result) values ($1,$2,$3,$4,$5)',
-      [req.accountId, juego, APUESTA, premio, JSON.stringify(resultado)]);
-    res.json({ ...resultado, premio, creditos: u.rows[0].credits });
+    // El saldo y el historial se guardan juntos. El UPDATE bloquea la fila al jugar en paralelo.
+    const { rows } = await pool.query(`
+      WITH saldo AS (
+        UPDATE public.portal_accounts
+        SET credits = credits - $2 + $3
+        WHERE id = $1 AND credits >= $2
+        RETURNING id, credits
+      ), partida AS (
+        INSERT INTO public.portal_plays (account_id, game, bet, prize, result)
+        SELECT id, $4, $2, $3, $5::jsonb FROM saldo
+        RETURNING account_id
+      )
+      SELECT credits FROM saldo JOIN partida ON partida.account_id = saldo.id
+    `, [req.accountId, apuesta, premio, juego, JSON.stringify(resultado)]);
+    if (!rows.length) return res.status(400).json({ error: 'No tienes créditos suficientes.' });
+    res.json({ ...resultado, apuesta, premio, creditos: rows[0].credits });
   } catch (e) { console.error('jugar portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Acceso administrativo · Atlantic One</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: #0e2a21; color: #f3ecd9; font: 1rem system-ui, sans-serif; }
+    main { width: min(100%, 26rem); padding: 2rem; border: 1px solid #416254; border-radius: 1rem; background: #143629; }
+    h1 { margin: .5rem 0 1.5rem; font: bold 2rem Georgia, serif; }
+    label { display: block; margin-top: 1rem; }
+    input, button { width: 100%; padding: .75rem; margin-top: .35rem; border-radius: .5rem; font: inherit; }
+    input { border: 1px solid #638175; background: #0b2219; color: inherit; }
+    button { border: 0; background: #e0b857; color: #1b1605; font-weight: bold; cursor: pointer; }
+    p { color: #ffb4a8; }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>Atlantic One</strong>
+    <h1>Acceso administrativo</h1>
+    <form id="access">
+      <label for="username">Usuario</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p id="message" role="alert"></p>
+      <button type="submit">Entrar al CRM</button>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('access');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      const message = document.getElementById('message');
+      button.disabled = true;
+      message.textContent = '';
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'No se pudo iniciar sesión.');
+        window.location.replace('/admin/dashboard');
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,17 +1,22 @@
 /** Vista: clients-members · solo presentación y eventos. */
 // Vista clients-members · contiene exclusivamente la representación y sus eventos.
 function renderClientsMembers(v) {
-  const arr=db.clients.filter(c=>([c.name,c.doc,c.email,c.phone,c.district].join(' ').toLowerCase().includes(filter.toLowerCase()))&&(!tierFilter||c.tier===tierFilter));
+  const searchable = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const terms = searchable(filter.trim()).split(/\s+/);
+  const arr = db.clients.filter(client => {
+    const fields = searchable([client.name, client.doc, client.email, client.phone, client.district].join(' '));
+    return terms.every(term => fields.includes(term)) && (!tierFilter || client.tier === tierFilter);
+  });
   const isMember=page==='members';
   const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
   const hero=isMember?`<div class="member-hero"><div><div class="eyebrow" style="color:#9dc1ff">ATLANTIC CITY</div><h2>Membresías premium y fidelización</h2><p>Planes, tarifas, pagos, beneficios y vencimientos centralizados en una sola pantalla.</p></div><div class="hero-mark" style="font-size:45px;color:#ffd668">♛</div></div><div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div><div class="notice">Precios y beneficios configurados solo para esta demostración: no corresponden a tarifas oficiales de Atlantic City. Los registros heredados pueden requerir completar fechas y comprobantes.</div>`:'';
-  v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes',isMember?'Precio, vigencia, pago y categoría de cada afiliación.':'Datos de identidad, contacto, residencia y preferencias de atención.',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
+  v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes',isMember?'Precio, vigencia, pago y categoría de cada afiliación.':'Datos de identidad, contacto, residencia y preferencias de atención.',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
     tierFilter===x?'selected':''
   }
   >${
     x
   }
-  </option>`).join('')}</select></div>${isMember?table(['Cliente','Categoría','Precio (S/)','Vigencia','Pago','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
+  </option>`).join('')}</select><span class="sub" role="status">${arr.length} de ${db.clients.length} clientes</span></div>${isMember?table(['Cliente','Categoría','Precio (S/)','Vigencia','Pago','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
     esc(c.name)
   }
   </b><div class="sub">${
@@ -72,10 +77,11 @@ function renderClientsMembers(v) {
   $('#new').onclick=()=>openClientForm();
   $('#export').onclick=()=>exportCSV('clients');
   $('#search').oninput=e=>{
-    filter=e.target.value;
+    const { value, selectionStart, selectionEnd } = e.target;
+    filter = value;
     renderPage();
     $('#search').focus();
-    $('#search').setSelectionRange(filter.length,filter.length)
+    $('#search').setSelectionRange(selectionStart, selectionEnd);
   };
   $('#tier').onchange=e=>{
     tierFilter=e.target.value;

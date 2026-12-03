@@ -3,133 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sala de clientes</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
-<style>
-:root{--bg:#0e2a21;--panel:#143629;--ink:#f3ecd9;--mute:#9db5a8;--brass:#d2a93c;--wine:#8a2338;--line:#2a5442;--on-brass:#1b1605;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}
-*,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "DM Sans",system-ui,sans-serif;min-height:100vh}
-h1,h2{font-family:"Bodoni Moda",Georgia,serif;font-weight:800;margin:0 0 .4em;line-height:1.1}
-h1{font-size:clamp(2rem,6vw,3.2rem)}h2{font-size:1.5rem}
-main{max-width:920px;margin:0 auto;padding:24px 18px 60px}
-.hide{display:none!important}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
-label{display:block;font-size:.9rem;color:var(--mute);margin:12px 0 4px}
-input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#0b2219;color:var(--ink);font:inherit}
-input:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.9rem;color:var(--mute)}
-.chk input{width:auto;margin-top:4px}
-button{font:700 1rem "DM Sans",sans-serif;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;background:var(--brass);color:var(--on-brass)}
-button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:disabled{opacity:.5;cursor:not-allowed}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:16px}
-.tabs{display:flex;gap:8px;margin-bottom:10px}
-.tabs button{flex:1}
-.err{color:#ffb4a8;font-size:.9rem;min-height:1.3em;margin-top:10px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
-.bal{font-family:"Bodoni Moda",serif;font-size:1.6rem;color:var(--brass)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
-.reels{display:flex;gap:10px;justify-content:center;margin:14px 0}
-.reel{width:84px;height:96px;display:grid;place-items:center;font-size:3rem;background:#0b2219;border:2px solid var(--brass);border-radius:10px}
-.msg{min-height:1.6em;text-align:center;font-weight:700}
-.win{color:var(--brass)}.lose{color:#ffb4a8}
-.bets{display:flex;gap:10px}.bets button{flex:1}
-.red{background:var(--wine);color:#fff}.black{background:#0a0a0a;color:#fff;border:1px solid #444}
-.ball{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;margin:14px auto;font:800 1.6rem "Bodoni Moda",serif;border:3px solid var(--brass);background:#0b2219}
-.note{font-size:.82rem;color:var(--mute);margin-top:26px}
-@media (prefers-reduced-motion:no-preference){.spin{animation:s .12s linear infinite}@keyframes s{50%{transform:translateY(-6px)}}}
-</style>
+<title>Atlantic One · Sala de juegos</title>
+<meta name="description" content="Explora la ruleta y las tragamonedas de Atlantic One con créditos de demostración.">
+<link rel="stylesheet" href="/assets/css/portal.css">
 </head>
 <body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" href="/" aria-label="Atlantic One, inicio"><span class="brand-mark" aria-hidden="true">A</span><span>Atlantic One</span></a>
+    <nav aria-label="Navegación principal">
+      <a id="nav-games" class="nav-games" href="/#catalogo">Juegos</a>
+      <a id="guest-login" href="/login" class="hide">Ingresar</a>
+      <a id="guest-register" class="button button-outline hide" href="/registro">Crear cuenta</a>
+      <a id="nav-profile" class="button button-outline hide" href="/mi-cuenta">Mi cuenta</a>
+      <a id="nav-crm" class="button button-outline hide" href="/admin/dashboard">Ir al CRM</a>
+    </nav>
+  </div>
+</header>
 <main>
-<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:var(--brass);font-size:1.3rem">ATLANTIC ONE</strong><nav><a href="/" style="color:inherit">Inicio</a> · <a href="/login" style="color:inherit">Ingresar</a> · <a href="/registro" style="color:var(--brass)">Registrarse</a></nav></header>
-<section id="catalogo" style="margin:32px 0"><p style="color:var(--brass)">CASINO VIRTUAL · DEMOSTRACIÓN</p><h1>Tu sala de juegos</h1><p>Explora nuestros juegos con créditos ficticios. Sin depósitos ni retiros.</p><div class="grid"><article class="panel"><div style="font-size:3rem">🍒 🔔 ⭐</div><h2>Tragamonedas</h2><p>Combina símbolos en tres rodillos.</p><button type="button" class="abrir">Crear cuenta para jugar</button></article><article class="panel"><div style="font-size:3rem">🔴 ⚫ 🟢</div><h2>Ruleta</h2><p>Elige un color y descubre el resultado.</p><button type="button" class="abrir">Crear cuenta para jugar</button></article></div></section>
+<div id="welcome">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-content">
+      <h1 id="hero-title">Tu sala<br>de juegos.</h1>
+      <p>Explora la ruleta y las tragamonedas con créditos de demostración. Sin depósitos ni retiros.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="/registro">Crear cuenta</a>
+        <a class="button button-quiet" href="#catalogo">Explorar juegos <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+  </section>
+  <section id="catalogo" aria-labelledby="catalog-title">
+    <div class="section-heading"><h2 id="catalog-title">Explora la sala</h2></div>
+    <div class="catalog grid">
+      <article class="game-card">
+        <img src="/assets/images/portal-slots.webp" width="720" height="420" alt="" loading="lazy">
+        <div class="game-card-body"><div><h3>Tragamonedas</h3><p>Combina símbolos en tres rodillos.</p></div><a href="/login" aria-label="Ingresar para jugar tragamonedas">Ingresar</a></div>
+      </article>
+      <article class="game-card">
+        <img src="/assets/images/portal-roulette.webp" width="720" height="420" alt="" loading="lazy">
+        <div class="game-card-body"><div><h3>Ruleta</h3><p>Elige rojo o negro y descubre el resultado.</p></div><a href="/login" aria-label="Ingresar para jugar ruleta">Ingresar</a></div>
+      </article>
+    </div>
+  </section>
+</div>
 
 <!-- ACCESO / REGISTRO -->
-<section id="auth" class="panel" style="max-width:460px;margin:30px auto">
-  <h1>Sala de clientes</h1>
-  <p style="color:var(--mute)">Acceso exclusivo para clientes registrados.</p>
-  <div class="tabs">
-    <button id="tabReg" type="button">Crear cuenta</button>
-    <button id="tabLog" type="button" class="alt">Ingresar</button>
+<section id="auth" class="access hide" aria-labelledby="access-title">
+  <div class="access-content">
+  <div class="access-heading">
+    <h1 id="access-title">Crea tu cuenta</h1>
+    <p id="access-hint">Regístrate para abrir tu cuenta de cliente y entrar a la sala de juegos.</p>
+  </div>
+  <div class="tabs" aria-label="Opciones de acceso">
+    <button id="tabReg" type="button" aria-controls="formReg" aria-pressed="true">Crear cuenta</button>
+    <button id="tabLog" type="button" class="alt" aria-controls="formLog" aria-pressed="false">Ingresar</button>
   </div>
 
-  <form id="formReg" novalidate>
-    <label for="rn">Nombre completo</label><input id="rn" autocomplete="name">
-    <label for="re">Correo</label><input id="re" type="email" autocomplete="email">
-    <label for="rt">Teléfono</label><input id="rt" type="tel" autocomplete="tel">
-    <label for="rd">Documento de identidad</label>
-    <div style="display:flex;gap:8px"><select id="rtd" aria-label="Tipo de documento" style="width:130px;padding:11px 8px;border-radius:8px;border:1px solid var(--line);background:#0b2219;color:var(--ink);font:inherit"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="rd" autocomplete="off"></div>
-    <label for="rb">Fecha de nacimiento</label><input id="rb" type="date">
-    <label for="rp">Contraseña (mínimo 8 caracteres)</label><input id="rp" type="password" autocomplete="new-password">
-    <div class="chk"><input id="rc" type="checkbox"><label for="rc" style="margin:0">Soy mayor de 18 años y acepto que mis datos se guarden para gestionar mi cuenta de demostración.</label></div>
+  <form id="formReg">
+    <div class="access-fields">
+      <div><label for="rn">Nombre completo</label><input id="rn" autocomplete="name" maxlength="120" required></div>
+      <div><label for="re">Correo</label><input id="re" type="email" autocomplete="email" maxlength="160" required></div>
+      <div><label for="rt">Teléfono</label><input id="rt" type="tel" autocomplete="tel" maxlength="30" required></div>
+      <div><label for="rb">Fecha de nacimiento</label><input id="rb" type="date" autocomplete="bday" required></div>
+      <div class="wide">
+        <label for="rd">Documento de identidad</label>
+        <div class="document-field"><select id="rtd" aria-label="Tipo de documento"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="rd" autocomplete="off" maxlength="20" required></div>
+      </div>
+      <div class="wide"><label for="rp">Contraseña (mínimo 8 caracteres)</label><input id="rp" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></div>
+    </div>
+    <div class="chk"><input id="rc" type="checkbox" required><label for="rc" style="margin:0">Soy mayor de 18 años y acepto que mis datos se guarden para gestionar mi cuenta de demostración.</label></div>
     <div class="err" id="errReg" role="alert"></div>
     <div class="row"><button type="submit">Registrarme</button></div>
   </form>
 
-  <form id="formLog" class="hide" novalidate>
-    <label for="le">Correo</label><input id="le" type="email" autocomplete="email">
-    <label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="current-password">
+  <form id="formLog" class="hide">
+    <label for="le">Correo o nombre de usuario</label><input id="le" autocomplete="username" autocapitalize="none" maxlength="160" required>
+    <label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="current-password" required>
     <div class="err" id="errLog" role="alert"></div>
     <div class="row"><button type="submit">Ingresar</button></div>
   </form>
-</section>
-
-<!-- REDIRECCIÓN AL CRM -->
-<section id="goCrm" class="panel hide" style="max-width:460px;margin:60px auto;text-align:center">
-  <h2>Revisa tu correo</h2>
-  <p style="color:var(--mute)">Ya puedes ingresar.</p>
-  <div class="row" style="justify-content:center"><button id="volver" type="button">Ir a ingresar</button></div>
+  </div>
 </section>
 
 <!-- JUEGOS -->
 <section id="lobby" class="hide">
   <div class="top">
-    <div><h1 id="hola">Bienvenido</h1><span style="color:var(--mute)">Juegos con créditos virtuales, sin dinero real.</span></div>
-    <div style="text-align:right"><div class="bal"><span id="bal">1000</span> créditos</div>
-      <button class="alt" id="salir" type="button" style="margin-top:6px;padding:8px 14px">Salir</button></div>
+    <div><h1 id="hola">Bienvenido</h1><p class="muted">Juegos con créditos de demostración.</p></div>
+    <div class="account-balance"><div class="bal"><span id="bal">1000</span> créditos</div>
+      <button class="alt" id="salir" type="button">Salir</button></div>
   </div>
 
+  <section class="panel stake" aria-labelledby="stake-title">
+    <h2 id="stake-title">Tu apuesta</h2>
+    <label for="stake">Cantidad en créditos</label>
+    <input id="stake" type="number" inputmode="numeric" min="1" max="1000" step="1" value="50" aria-describedby="stake-help stake-error">
+    <p id="stake-help" class="note">Elige entre 1 y 1.000 créditos sin superar tu saldo. La cantidad se aplica al juego que elijas.</p>
+    <div class="stake-options" aria-label="Cantidades rápidas">
+      <button type="button" class="alt" data-stake="10">10</button>
+      <button type="button" class="alt" data-stake="25">25</button>
+      <button type="button" class="alt" data-stake="50">50</button>
+      <button type="button" class="alt" data-stake="100">100</button>
+    </div>
+    <div id="stake-error" class="err" role="alert"></div>
+  </section>
   <div class="grid">
     <div class="panel">
       <h2>Tragamonedas</h2>
       <div class="reels"><div class="reel" id="r0">🍒</div><div class="reel" id="r1">🍋</div><div class="reel" id="r2">🔔</div></div>
-      <div class="msg" id="slotMsg">Apuesta 50 créditos por tirada.</div>
-      <div class="row" style="justify-content:center"><button id="spin" type="button">Girar · 50</button></div>
+      <div class="msg" id="slotMsg" aria-live="polite">Premio según la combinación de símbolos.</div>
+      <div class="row centered"><button id="spin" type="button">Girar</button></div>
     </div>
 
     <div class="panel">
       <h2>Ruleta</h2>
       <div class="ball" id="ball">–</div>
-      <div class="msg" id="rouMsg">Elige un color. Apuesta 50. Paga 2x.</div>
-      <div class="bets" style="margin-top:12px">
+      <div class="msg" id="rouMsg" aria-live="polite">Elige rojo o negro. El color ganador paga 2×.</div>
+      <div class="bets">
         <button class="red" data-c="rojo" type="button">Rojo</button>
         <button class="black" data-c="negro" type="button">Negro</button>
       </div>
     </div>
   </div>
-  <p class="note">Si juegas con dinero real, necesitas la licencia vigente de tu país, verificación de identidad y herramientas de juego responsable.</p>
+
 </section>
 
+<section id="profile" class="panel profile hide" aria-labelledby="profile-title">
+  <h1 id="profile-title">Mi cuenta</h1>
+  <p class="muted">Actualiza tus datos de contacto o cambia tu contraseña.</p>
+  <form id="profile-form">
+    <div class="access-fields">
+      <div class="wide"><label for="profile-name">Nombre completo</label><input id="profile-name" autocomplete="name" maxlength="120" required></div>
+      <div><label for="profile-email">Correo de ingreso</label><input id="profile-email" type="email" autocomplete="email" maxlength="160" required></div>
+      <div><label for="profile-phone">Teléfono</label><input id="profile-phone" type="tel" autocomplete="tel" maxlength="30" required></div>
+      <div class="wide"><label for="profile-current">Contraseña actual</label><input id="profile-current" type="password" autocomplete="current-password" maxlength="100" required></div>
+      <div><label for="profile-password">Nueva contraseña (opcional)</label><input id="profile-password" type="password" autocomplete="new-password" minlength="8" maxlength="100"></div>
+      <div><label for="profile-confirm">Repite la nueva contraseña</label><input id="profile-confirm" type="password" autocomplete="new-password" maxlength="100"></div>
+    </div>
+    <p id="profile-error" class="err" role="alert"></p>
+    <p id="profile-status" class="profile-status" role="status"></p>
+    <div class="row"><button type="submit">Guardar cambios</button><a class="button button-quiet" href="/juegos">Volver a juegos</a></div>
+  </form>
+</section>
 </main>
+<footer class="site-footer"><span>Atlantic One</span><span>Créditos de demostración sin valor monetario.</span></footer>
 
 <script>
 var $ = function(id){return document.getElementById(id)};
 var token = null, credits = 1000;
 try{ token = sessionStorage.getItem("tk"); }catch(e){}
 
-function show(id){$("catalogo").classList.toggle("hide",id==="lobby");["auth","goCrm","lobby"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
-$("tabReg").onclick=function(){$("formReg").classList.remove("hide");$("formLog").classList.add("hide");$("tabReg").classList.remove("alt");$("tabLog").classList.add("alt")};
-$("tabLog").onclick=function(){$("formLog").classList.remove("hide");$("formReg").classList.add("hide");$("tabLog").classList.remove("alt");$("tabReg").classList.add("alt")};
-$("volver").onclick=function(){show("auth");$("tabLog").click()};
+function show(section) {
+  for (const id of ["welcome", "auth", "lobby", "profile"]) {
+    $(id).classList.toggle("hide", id !== section);
+  }
+  document.querySelectorAll(".site-header nav a").forEach(link => {
+    if (link.pathname === location.pathname) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+}
+function setAccountType(type) {
+  $("guest-login").classList.toggle("hide", type !== "guest");
+  $("guest-register").classList.toggle("hide", type !== "guest");
+  $("nav-profile").classList.toggle("hide", type !== "customer");
+  $("nav-crm").classList.toggle("hide", type !== "staff");
+  $("nav-games").href = type === "customer" ? "/juegos" : "/#catalogo";
+  document.querySelectorAll("#welcome a[href='/login'], #welcome a[href='/registro']").forEach(link => {
+    link.classList.toggle("hide", type !== "guest");
+  });
+}
+function setAccessMode(login) {
+  $("formReg").classList.toggle("hide", login);
+  $("formLog").classList.toggle("hide", !login);
+  $("tabReg").classList.toggle("alt", login);
+  $("tabLog").classList.toggle("alt", !login);
+  $("tabReg").setAttribute("aria-pressed", String(!login));
+  $("tabLog").setAttribute("aria-pressed", String(login));
+  $("access-title").textContent = login ? "Ingresa a tu cuenta" : "Crea tu cuenta";
+  $("access-hint").textContent = login
+    ? "Usa el correo o el nombre de usuario de tu cuenta."
+    : "Regístrate para abrir tu cuenta de cliente y entrar a la sala de juegos.";
+}
+$("tabReg").onclick = () => setAccessMode(false);
+$("tabLog").onclick = () => setAccessMode(true);
 function edad(f){var d=new Date(f),h=new Date(),a=h.getFullYear()-d.getFullYear(),m=h.getMonth()-d.getMonth();if(m<0||(m===0&&h.getDate()<d.getDate()))a--;return a}
 
 /* Toda la comunicación pasa por tu servidor */
-async function api(ruta, cuerpo){
-  var opt = {method: cuerpo ? "POST" : "GET", headers: {"Content-Type":"application/json"}};
+async function api(ruta, cuerpo, metodo = cuerpo ? "POST" : "GET"){
+  var opt = {method: metodo, headers: {"Content-Type":"application/json"}};
   if(token) opt.headers.Authorization = "Bearer " + token;
   if(cuerpo) opt.body = JSON.stringify(cuerpo);
   try{
@@ -141,14 +201,27 @@ async function api(ruta, cuerpo){
 }
 function guardarSesion(d){
   token = d.token; try{ sessionStorage.setItem("tk", token); }catch(e){}
+  history.replaceState(null, "", "/juegos");
   entrar(d);
 }
 function entrar(d){
+  setAccountType("customer");
+  $("profile-name").value = d.nombre || "";
+  $("profile-email").value = d.email || "";
+  $("profile-phone").value = d.telefono || "";
   credits = d.creditos;
   $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
-  $("bal").textContent = credits; show("lobby");
+  $("bal").textContent = credits;
+  show(location.pathname === "/mi-cuenta" ? "profile" : "lobby");
 }
-function salirLocal(){ token=null; try{sessionStorage.removeItem("tk")}catch(e){} show("auth"); }
+function salirLocal() {
+  token = null;
+  try { sessionStorage.removeItem("tk"); } catch (error) {}
+  history.replaceState(null, "", "/login");
+  setAccountType("guest");
+  setAccessMode(true);
+  show("auth");
+}
 
 $("formReg").onsubmit=async function(e){
   e.preventDefault();
@@ -164,46 +237,157 @@ $("formReg").onsubmit=async function(e){
   var r=await api("/registro",c); b.disabled=false;
   if(!r.ok) $("errReg").textContent=r.error; else guardarSesion(r.data);
 };
-$("formLog").onsubmit=async function(e){
-  e.preventDefault();
-  var r=await api("/login",{email:$("le").value.trim(),password:$("lp").value});
-  if(!r.ok) $("errLog").textContent=r.error; else { $("errLog").textContent=""; guardarSesion(r.data); }
+$("formLog").onsubmit = async function(event) {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const error = $("errLog");
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const result = await api("/login", { username: $("le").value.trim(), password: $("lp").value });
+    if (!result.ok) {
+      error.textContent = result.error;
+    } else if (result.data.redirect === "/admin/dashboard") {
+      salirLocal();
+      window.location.assign(result.data.redirect);
+    } else {
+      $("lp").value = "";
+      guardarSesion(result.data);
+    }
+  } finally {
+    button.disabled = false;
+  }
 };
 $("salir").onclick=salirLocal;
-document.querySelectorAll('.abrir').forEach(b=>b.onclick=()=>{show('auth');$('tabReg').click();$('auth').scrollIntoView({behavior:'smooth'});});
-if(location.pathname==='/login') $('tabLog').click();
-if(location.pathname==='/login'||location.pathname==='/registro') $('auth').scrollIntoView();
-if(token) api("/me").then(function(r){ if(r.ok) entrar(r.data); });
-
-/* Tragamonedas: el servidor decide el resultado */
-var busy=false;
-$("spin").onclick=async function(){
-  if(busy) return; busy=true; $("slotMsg").textContent="";
-  var rs=[0,1,2].map(function(i){return $("r"+i)}), S=["🍒","🍋","🔔","⭐","7️⃣"];
-  rs.forEach(function(r){r.classList.add("spin")});
-  var t=setInterval(function(){rs.forEach(function(r){r.textContent=S[Math.floor(Math.random()*5)]})},90);
-  var [r] = await Promise.all([api("/jugar",{juego:"tragamonedas"}), new Promise(function(ok){setTimeout(ok,1000)})]);
-  clearInterval(t); rs.forEach(function(x){x.classList.remove("spin")});
-  var m=$("slotMsg");
-  if(!r.ok){ m.className="msg lose"; m.textContent=r.error; busy=false; return; }
-  r.data.rodillos.forEach(function(s,i){rs[i].textContent=s});
-  credits=r.data.creditos; $("bal").textContent=credits;
-  if(r.data.premio){m.className="msg win";m.textContent="Ganaste "+r.data.premio+" créditos."}
-  else{m.className="msg lose";m.textContent="Sin premio. Intenta otra vez."}
-  busy=false;
+$("profile-form").onsubmit = async function(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const error = $("profile-error");
+  const status = $("profile-status");
+  const nextPassword = $("profile-password").value;
+  error.textContent = "";
+  status.textContent = "";
+  if (nextPassword !== $("profile-confirm").value) {
+    error.textContent = "Las contraseñas nuevas no coinciden.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const result = await api("/me", {
+      nombre: $("profile-name").value,
+      email: $("profile-email").value,
+      telefono: $("profile-phone").value,
+      passwordActual: $("profile-current").value,
+      passwordNueva: nextPassword
+    }, "PATCH");
+    if (!result.ok) {
+      error.textContent = result.error;
+      return;
+    }
+    for (const id of ["profile-current", "profile-password", "profile-confirm"]) $(id).value = "";
+    entrar(result.data);
+    status.textContent = "Tus datos se guardaron correctamente.";
+  } finally {
+    button.disabled = false;
+  }
 };
 
-/* Ruleta */
-document.querySelectorAll("[data-c]").forEach(function(b){
-  b.onclick=async function(){
-    var r=await api("/jugar",{juego:"ruleta",color:b.dataset.c}), m=$("rouMsg");
-    if(!r.ok){ m.className="msg lose"; m.textContent=r.error; return; }
-    var d=r.data, ball=$("ball"); ball.textContent=d.numero;
-    ball.style.background=d.color==="rojo"?"#8a2338":d.color==="negro"?"#0a0a0a":"#1f6b3a";
-    credits=d.creditos; $("bal").textContent=credits;
-    if(d.premio){m.className="msg win";m.textContent="Salió "+d.numero+" ("+d.color+"). Ganaste 100."}
-    else{m.className="msg lose";m.textContent="Salió "+d.numero+" ("+d.color+"). Perdiste 50."}
+async function restoreSession() {
+  if (token) {
+    const result = await api("/me");
+    if (result.ok) {
+      if (["/login", "/registro"].includes(location.pathname)) history.replaceState(null, "", "/juegos");
+      entrar(result.data);
+      return;
+    }
+  }
+  try {
+    const result = await fetch("/api/me");
+    if (result.ok) {
+      setAccountType("staff");
+      show("welcome");
+      return;
+    }
+  } catch (error) {}
+  const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
+  if (location.pathname === "/mi-cuenta") history.replaceState(null, "", "/login");
+  setAccountType("guest");
+  setAccessMode(location.pathname === "/login");
+  show(accessPage ? "auth" : "welcome");
+}
+restoreSession();
+
+const gameButtons = [...document.querySelectorAll("#spin, [data-c]")];
+const stakeButtons = [...document.querySelectorAll("[data-stake]")];
+let busy = false;
+
+stakeButtons.forEach(button => {
+  button.onclick = () => {
+    $("stake").value = button.dataset.stake;
+    $("stake-error").textContent = "";
   };
+});
+$("stake").oninput = () => { $("stake-error").textContent = ""; };
+
+function setPlaying(playing) {
+  busy = playing;
+  [ $("stake"), $("salir"), ...gameButtons, ...stakeButtons ].forEach(control => {
+    control.disabled = playing;
+  });
+}
+
+async function play(game, color) {
+  if (busy) return;
+
+  const apuesta = $("stake").valueAsNumber;
+  if (!Number.isInteger(apuesta) || apuesta < 1 || apuesta > 1000 || apuesta > credits) {
+    $("stake-error").textContent = "Elige una cantidad válida dentro de tu saldo.";
+    $("stake").focus();
+    return;
+  }
+  $("stake-error").textContent = "";
+  setPlaying(true);
+
+  const slots = game === "tragamonedas";
+  const message = $(slots ? "slotMsg" : "rouMsg");
+  const reels = ["r0", "r1", "r2"].map($);
+  message.className = "msg";
+  message.textContent = "Jugando…";
+  if (slots) reels.forEach(reel => reel.classList.add("spin"));
+
+  try {
+    const result = await api("/jugar", { juego: game, color, apuesta });
+    if (!result.ok) {
+      message.className = "msg lose";
+      message.textContent = result.error;
+      return;
+    }
+
+    const data = result.data;
+    credits = data.creditos;
+    $("bal").textContent = credits;
+    let outcome = "";
+    if (slots) {
+      data.rodillos.forEach((symbol, index) => { reels[index].textContent = symbol; });
+    } else {
+      $("ball").textContent = data.numero;
+      $("ball").style.background = { rojo: "#8a2338", negro: "#0a0a0a", verde: "#1f6b3a" }[data.color];
+      outcome = `Salió ${data.numero} (${data.color}). `;
+    }
+    message.className = data.premio ? "msg win" : "msg lose";
+    message.textContent = outcome + (data.premio
+      ? `Recibiste ${data.premio} créditos.`
+      : `Sin premio. Apostaste ${data.apuesta} créditos.`);
+  } finally {
+    reels.forEach(reel => reel.classList.remove("spin"));
+    setPlaying(false);
+  }
+}
+
+$("spin").onclick = () => play("tragamonedas");
+document.querySelectorAll("[data-c]").forEach(button => {
+  button.onclick = () => play("ruleta", button.dataset.c);
 });
 </script>
 </body>

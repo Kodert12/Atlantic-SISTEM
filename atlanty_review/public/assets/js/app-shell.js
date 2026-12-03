@@ -112,10 +112,7 @@ document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
 
 $('#logout').addEventListener('click', async () => {
   try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_error) { /* cerrar la interfaz igualmente */ }
-  user = '';
-  applySessionInfo(null);
-  db = { clients: [], promos: [], incidents: [], visits: [], transactions: [] };
-  render();
+  window.location.replace('/admin/login');
 });
 
 (async function bootstrap() {

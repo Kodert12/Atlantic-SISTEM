@@ -24,13 +24,16 @@ La aplicación utiliza el servidor Express como intermediario. No pongas la cont
    - `ADMIN_USERNAME`: usuario que utilizarás para ingresar.
    - `ADMIN_PASSWORD`: contraseña larga y única (mínimo 16 caracteres recomendado).
    - `SESSION_SECRET`: secreto aleatorio largo, distinto de la contraseña.
+   - `PORTAL_SECRET`: secreto aleatorio de al menos 24 caracteres, distinto de `SESSION_SECRET`. El portal lo usa para firmar las sesiones de clientes. Si creaste el servicio manualmente, agrégalo en **Render → Environment**.
 5. Guarda y despliega. La ruta `/api/health` debe responder `{"status":"ok","database":"connected"}`.
 
 Puedes generar `SESSION_SECRET` con `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`.
 
+Para activar el registro de clientes en un servicio de Render existente, comprueba que `DATABASE_URL` y `PORTAL_SECRET` estén configuradas en ese servicio. Genera un valor independiente para `PORTAL_SECRET` con el mismo comando. Guarda los cambios y vuelve a desplegar. Si la base ya tiene el esquema principal, el servidor crea las tablas del portal que falten al arrancar, siempre que el usuario de PostgreSQL tenga permisos para hacerlo. Si Render registra «No se pudo preparar el esquema del portal», ejecuta `database/portal.sql` desde el SQL Editor del proyecto al que apunta `DATABASE_URL` y reinicia el servicio. Después comprueba `/api/health` y prueba el registro y el inicio de sesión en `/registro`.
+
 ## 3. Iniciar sesión
 
-Abre la URL de Render e ingresa con `ADMIN_USERNAME` y `ADMIN_PASSWORD`. La sesión se guarda en una cookie HttpOnly, Secure y SameSite=Strict. Las operaciones de guardado de la interfaz se sincronizan con Supabase.
+Abre `/login` en tu dominio de Render. Las cuentas de clientes entran al portal y las cuentas internas entran al CRM con los módulos de su rol. El administrador inicial puede ingresar con `ADMIN_USERNAME` y `ADMIN_PASSWORD` y crear cuentas internas en Configuración. El registro público crea una cuenta del portal vinculada a una ficha de cliente. La sesión se guarda en una cookie HttpOnly, Secure y SameSite=Strict. Las operaciones de guardado de la interfaz se sincronizan con Supabase.
 
 ## 4. Importante sobre los datos anteriores
 
