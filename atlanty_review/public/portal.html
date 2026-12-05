@@ -318,6 +318,12 @@ $("profile-form").onsubmit = async function(event) {
   const nextPassword = $("profile-password").value;
   error.textContent = "";
   status.textContent = "";
+  const nombre = $("profile-name").value.trim().normalize("NFC");
+  if (!nombreValido(nombre)) {
+    error.textContent = errorNombre;
+    $("profile-name").focus();
+    return;
+  }
   if (nextPassword !== $("profile-confirm").value) {
     error.textContent = "Las contraseñas nuevas no coinciden.";
     return;
@@ -325,7 +331,7 @@ $("profile-form").onsubmit = async function(event) {
   button.disabled = true;
   try {
     const result = await api("/me", {
-      nombre: $("profile-name").value,
+      nombre,
       email: $("profile-email").value,
       telefono: $("profile-phone").value,
       passwordActual: $("profile-current").value,
