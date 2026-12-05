@@ -315,6 +315,19 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
     const n = azar(37), col = n === 0 ? 'verde' : ROJOS.has(n) ? 'rojo' : 'negro';
     if (col === req.body.color) premio = Math.floor(apuesta * 195 / 100);
     resultado = { numero: n, color: col, eligio: req.body.color };
+  } else if (req.body?.juego === 'dados' && ['bajo', 'alto'].includes(req.body.color)) {
+    juego = 'dados';
+    const dados = [azar(6) + 1, azar(6) + 1];
+    const suma = dados[0] + dados[1];
+    if ((suma < 7 && req.body.color === 'bajo') || (suma > 7 && req.body.color === 'alto')) {
+      premio = Math.floor(apuesta * 22 / 10);
+    }
+    resultado = { dados, suma, eligio: req.body.color };
+  } else if (req.body?.juego === 'moneda' && ['cara', 'sello'].includes(req.body.color)) {
+    juego = 'moneda';
+    const lado = azar(2) === 0 ? 'cara' : 'sello';
+    if (lado === req.body.color) premio = Math.floor(apuesta * 19 / 10);
+    resultado = { lado, eligio: req.body.color };
   } else return res.status(400).json({ error: 'Juego no válido.' });
 
   try {

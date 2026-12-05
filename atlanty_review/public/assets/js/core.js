@@ -13,6 +13,10 @@ const GAME_CATALOG=[{
 },{
   name:'Póker (mesa)',icon:'♠',area:'Sala de póker'
 },{
+  name:'Dados',icon:'🎲',area:'Portal'
+},{
+  name:'Cara o sello',icon:'◈',area:'Portal'
+},{
   name:'Otros juegos',icon:'🎲',area:'Otras operaciones'
 }];
 // La aplicación comienza vacía. Los datos se cargan exclusivamente desde Supabase.

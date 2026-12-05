@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ATLANTY CITY · Sala de juegos</title>
 <meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
-<link rel="stylesheet" href="/assets/css/portal.css?v=blackjack">
+<link rel="stylesheet" href="/assets/css/portal.css?v=servicios">
 </head>
 <body>
 <header class="site-header">
@@ -144,6 +144,20 @@
         <button class="black" data-c="negro" type="button">Negro</button>
       </div>
     </div>
+    <div class="panel">
+      <h2>Dados</h2>
+      <div class="reels" aria-hidden="true"><div class="reel" id="dice-one">⚀</div><div class="reel" id="dice-two">⚅</div></div>
+      <p class="muted">Acierta si la suma es menor o mayor que 7. El 7 pierde. Un acierto paga 2,2×.</p>
+      <p id="dice-msg" class="msg" role="status"></p>
+      <div class="row centered"><button type="button" data-game="dados" data-choice="bajo">Menos de 7</button><button type="button" data-game="dados" data-choice="alto">Más de 7</button></div>
+    </div>
+    <div class="panel">
+      <h2>Cara o sello</h2>
+      <div class="reels" aria-hidden="true"><div class="reel coin-face" id="coin-face">◈</div></div>
+      <p class="muted">Elige un lado. Un acierto paga 1,9×.</p>
+      <p id="coin-msg" class="msg" role="status"></p>
+      <div class="row centered"><button type="button" data-game="moneda" data-choice="cara">Cara</button><button type="button" data-game="moneda" data-choice="sello">Sello</button></div>
+    </div>
     <div class="panel blackjack-table">
       <h2>Blackjack</h2>
       <p class="muted">Apuesta fichas con tus créditos. Acércate a 21 sin pasarte.</p>
@@ -160,6 +174,14 @@
     </div>
   </div>
 
+  <section class="panel lobby-services" aria-labelledby="lobby-services-title">
+    <h2 id="lobby-services-title">Atención en sala</h2>
+    <div class="row">
+      <button type="button" class="alt" data-service="chat">Hablar con Atención al cliente</button>
+      <button type="button" class="alt" data-service="reservation">Solicitar reserva</button>
+      <button type="button" class="alt" data-service="drink">Pedir bebida</button>
+    </div>
+  </section>
 </section>
 
 <section id="profile" class="panel profile hide" aria-labelledby="profile-title">
@@ -213,6 +235,25 @@
       <option value="membresias">Membresías</option>
     </select>
     <p class="muted">El asistente confirma el envío y el equipo elegido responde aquí.</p>
+    <div id="support-shortcuts" class="row">
+      <button type="button" class="alt" data-service="reservation">Reserva</button>
+      <button type="button" class="alt" data-service="drink">Bebidas</button>
+    </div>
+    <form id="service-reservation" class="hide">
+      <p class="muted">Atención al cliente confirma la disponibilidad por este chat.</p>
+      <label for="reservation-date">Fecha</label><input id="reservation-date" name="date" type="date" required>
+      <label for="reservation-time">Hora de Perú</label><input id="reservation-time" name="time" type="time" required>
+      <label for="reservation-people">Personas</label><input id="reservation-people" name="people" type="number" min="1" max="20" required>
+      <div class="row"><button type="submit">Enviar solicitud</button><button type="button" class="alt" data-service="chat">Volver al chat</button></div>
+    </form>
+    <form id="service-drink" class="hide">
+      <p class="muted">El equipo confirma disponibilidad y precio por el chat.</p>
+      <label for="drink-type">Bebida</label><select id="drink-type" name="drink"><option>Agua</option><option>Cóctel</option><option>Vino</option></select>
+      <label for="drink-quantity">Cantidad</label><input id="drink-quantity" name="quantity" type="number" min="1" max="10" value="1" required>
+      <label for="drink-location">Mesa o ubicación</label><input id="drink-location" name="location" maxlength="100" required>
+      <label for="drink-detail">Preferencia (opcional)</label><input id="drink-detail" name="detail" maxlength="150">
+      <div class="row"><button type="submit">Enviar pedido</button><button type="button" class="alt" data-service="chat">Volver al chat</button></div>
+    </form>
     <div id="support-messages" class="service-list" aria-live="polite"></div>
     <form id="support-form">
       <label for="support-text">Mensaje</label>
@@ -447,6 +488,7 @@ supportPanel.onkeydown = event => {
 };
 
 $("support-team").onchange = () => {
+  selectSupportMode("chat");
   supportSnapshot = "";
   $("support-messages").textContent = "Cargando conversación…";
   $("support-status").textContent = "";
@@ -456,10 +498,34 @@ setInterval(() => {
   if (supportPanel.open && !document.hidden && !$("support-team").disabled) loadSupport();
 }, 15000);
 $("support-refresh").onclick = loadSupport;
-$("support-form").onsubmit = async event => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector("button[type=submit]");
-  const team = $("support-team").value;
+function selectSupportMode(mode) {
+  for (const type of ["reservation", "drink"]) {
+    $("service-" + type).classList.toggle("hide", mode !== type);
+  }
+  $("support-form").classList.toggle("hide", mode !== "chat");
+  $("support-messages").classList.toggle("hide", mode !== "chat");
+}
+
+document.querySelectorAll("[data-service]").forEach(button => {
+  button.onclick = () => {
+    if ($("support-team").disabled) return;
+    const mode = button.dataset.service;
+    if ($("support-team").value !== "atencion") {
+      $("support-team").value = "atencion";
+      $("support-team").onchange();
+    }
+    if (!supportPanel.open) supportLaunch.click();
+    selectSupportMode(mode);
+    $("support-status").textContent = "";
+    $("reservation-date").min = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Lima" });
+    const focusId = { chat: "support-text", reservation: "reservation-date", drink: "drink-type" };
+    $(focusId[mode]).focus();
+  };
+});
+
+async function sendSupport(form, team, message, confirmation) {
+  const button = form.querySelector("button[type=submit]");
+  if ($("support-team").disabled) return;
   ++supportRequest;
   button.disabled = true;
   $("support-team").disabled = true;
@@ -467,10 +533,11 @@ $("support-form").onsubmit = async event => {
   $("support-text").readOnly = true;
   $("support-status").textContent = "Enviando…";
   try {
-    const result = await api("/support/" + team, { message: $("support-text").value });
-    $("support-status").textContent = result.ok ? "Mensaje enviado." : result.error;
+    const result = await api("/support/" + team, { message });
+    $("support-status").textContent = result.ok ? confirmation : result.error;
     if (result.ok) {
-      $("support-text").value = "";
+      form.reset();
+      selectSupportMode("chat");
       renderSupport(result.data);
       $("support-messages").scrollTop = $("support-messages").scrollHeight;
     }
@@ -480,6 +547,37 @@ $("support-form").onsubmit = async event => {
     $("support-refresh").disabled = false;
     $("support-text").readOnly = false;
   }
+}
+
+$("support-form").onsubmit = event => {
+  event.preventDefault();
+  sendSupport(event.currentTarget, $("support-team").value, $("support-text").value, "Mensaje enviado.");
+};
+$("service-reservation").onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  const date = fields.get("date");
+  const time = fields.get("time");
+  if (Date.parse(date + "T" + time + ":00-05:00") <= Date.now()) {
+    $("support-status").textContent = "Elige una fecha y hora futuras.";
+    return;
+  }
+  sendSupport(form, "atencion", `Solicitud de reserva\nFecha y hora (Perú): ${date} ${time}\nPersonas: ${fields.get("people")}`,
+    "Solicitud enviada. Espera la confirmación por este chat.");
+};
+$("service-drink").onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  const location = fields.get("location").trim();
+  if (!location) {
+    $("support-status").textContent = "Indica tu mesa o ubicación.";
+    return;
+  }
+  const detail = fields.get("detail").trim();
+  sendSupport(form, "atencion", `Pedido de bebida\nBebida: ${fields.get("drink")} × ${fields.get("quantity")}\nUbicación: ${location}${detail ? "\nPreferencia: " + detail : ""}`,
+    "Pedido enviado. El equipo responderá por este chat.");
 };
 
 async function loadRecharges() {
@@ -578,7 +676,7 @@ setAccessMode(location.pathname !== "/registro");
 show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
 if (!recoveryPage) restoreSession();
 
-const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand")];
+const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, [data-game][data-choice]")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];
 let busy = false;
 
@@ -681,11 +779,11 @@ async function play(game, color) {
   setPlaying(true);
 
   const slots = game === "tragamonedas";
-  const message = $(slots ? "slotMsg" : "rouMsg");
-  const reels = ["r0", "r1", "r2"].map($);
+  const message = $({ tragamonedas: "slotMsg", ruleta: "rouMsg", dados: "dice-msg", moneda: "coin-msg" }[game]);
+  const reels = ({ tragamonedas: ["r0", "r1", "r2"], dados: ["dice-one", "dice-two"], moneda: ["coin-face"] }[game] || []).map($);
   message.className = "msg";
   message.textContent = "Jugando…";
-  if (slots) reels.forEach(reel => reel.classList.add("spin"));
+  reels.forEach(reel => reel.classList.add("spin"));
 
   try {
     const result = await api("/jugar", { juego: game, color, apuesta });
@@ -701,6 +799,12 @@ async function play(game, color) {
     let outcome = "";
     if (slots) {
       data.rodillos.forEach((symbol, index) => { reels[index].textContent = symbol; });
+    } else if (game === "dados") {
+      data.dados.forEach((die, index) => { reels[index].textContent = "⚀⚁⚂⚃⚄⚅"[die - 1]; });
+      outcome = `Suma: ${data.suma}. `;
+    } else if (game === "moneda") {
+      reels[0].textContent = data.lado === "cara" ? "Cara" : "Sello";
+      outcome = `Salió ${data.lado}. `;
     } else {
       $("ball").textContent = data.numero;
       $("ball").style.background = { rojo: "#8a2338", negro: "#0a0a0a", verde: "#1f6b3a" }[data.color];
@@ -719,6 +823,9 @@ async function play(game, color) {
 $("spin").onclick = () => play("tragamonedas");
 document.querySelectorAll("[data-c]").forEach(button => {
   button.onclick = () => play("ruleta", button.dataset.c);
+});
+document.querySelectorAll("[data-game][data-choice]").forEach(button => {
+  button.onclick = () => play(button.dataset.game, button.dataset.choice);
 });
 </script>
 </body>

@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public.portal_games (
 
 INSERT INTO public.portal_games(code, name, enabled) VALUES
   ('tragamonedas', 'Tragamonedas', true), ('ruleta', 'Ruleta', true),
+  ('dados', 'Dados', true), ('moneda', 'Cara o sello', true),
   ('blackjack', 'Blackjack', false), ('poker', 'Póker', false),
   ('baccarat', 'Baccarat', false), ('solitario', 'Solitario', false)
 ON CONFLICT (code) DO NOTHING;
@@ -20,7 +21,9 @@ CREATE TABLE IF NOT EXISTS public.portal_machines (
 
 INSERT INTO public.portal_machines(game_code, code, name) VALUES
   ('tragamonedas', 'slots-01', 'Tragamonedas 01'),
-  ('ruleta', 'ruleta-01', 'Mesa de ruleta 01')
+  ('ruleta', 'ruleta-01', 'Mesa de ruleta 01'),
+  ('dados', 'dados-01', 'Mesa de dados 01'),
+  ('moneda', 'moneda-01', 'Mesa de cara o sello 01')
 ON CONFLICT (game_code, code) DO NOTHING;
 
 ALTER TABLE public.portal_plays ADD COLUMN IF NOT EXISTS machine_code text;

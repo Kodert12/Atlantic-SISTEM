@@ -148,7 +148,7 @@ async function renderPortalSupport(view) {
     try {
       const messages = await fetchPortalCRM('support/' + id);
       if (select.value !== id) return;
-      log.innerHTML = messages.map(row => `<p><b>${esc(row.sender)}:</b> ${esc(row.body)}</p>`).join('');
+      log.innerHTML = messages.map(row => `<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>${esc(row.sender)}:</b> ${esc(row.body)}</p>`).join('');
       form.hidden = false;
     } catch (error) { log.textContent = error.message; }
   }

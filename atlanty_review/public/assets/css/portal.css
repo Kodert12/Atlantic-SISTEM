@@ -320,3 +320,6 @@ input { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .blackjack-card { animation: none; }
 }
+
+.lobby-services { margin-block: 20px; }
+.coin-face { border-radius: 50%; color: #ffdf91; font-size: 1.1rem; }
