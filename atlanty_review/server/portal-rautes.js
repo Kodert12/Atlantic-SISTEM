@@ -313,26 +313,26 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
   if (req.body?.juego === 'tragamonedas') {
     juego = 'tragamonedas';
     const r = [azar(5), azar(5), azar(5)].map(i => SIMBOLOS[i]);
-    if (r[0] === r[1] && r[1] === r[2]) premio = apuesta * (r[0] === '7️⃣' ? 20 : 6);
+    if (r[0] === r[1] && r[1] === r[2]) premio = apuesta * (r[0] === '7️⃣' ? 15 : 5);
     else if (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) premio = apuesta;
     resultado = { rodillos: r };
   } else if (req.body?.juego === 'ruleta' && ['rojo', 'negro'].includes(req.body.color)) {
     juego = 'ruleta';
     const n = azar(37), col = n === 0 ? 'verde' : ROJOS.has(n) ? 'rojo' : 'negro';
-    if (col === req.body.color) premio = Math.floor(apuesta * 195 / 100);
+    if (col === req.body.color) premio = Math.floor(apuesta * 185 / 100);
     resultado = { numero: n, color: col, eligio: req.body.color };
   } else if (req.body?.juego === 'dados' && ['bajo', 'alto'].includes(req.body.color)) {
     juego = 'dados';
     const dados = [azar(6) + 1, azar(6) + 1];
     const suma = dados[0] + dados[1];
     if ((suma < 7 && req.body.color === 'bajo') || (suma > 7 && req.body.color === 'alto')) {
-      premio = Math.floor(apuesta * 22 / 10);
+      premio = Math.floor(apuesta * 21 / 10);
     }
     resultado = { dados, suma, eligio: req.body.color };
   } else if (req.body?.juego === 'moneda' && ['cara', 'sello'].includes(req.body.color)) {
     juego = 'moneda';
     const lado = azar(2) === 0 ? 'cara' : 'sello';
-    if (lado === req.body.color) premio = Math.floor(apuesta * 19 / 10);
+    if (lado === req.body.color) premio = Math.floor(apuesta * 18 / 10);
     resultado = { lado, eligio: req.body.color };
   } else return res.status(400).json({ error: 'Juego no válido.' });
 
@@ -365,6 +365,7 @@ function tableReady(_req, res, next) {
   if (!res.locals.portalServicesReady) return res.status(503).json({ error: 'Las mesas de fichas no están disponibles.' });
   next();
 }
+require('./portal-memberships')(router, pool, requiereSesion, tableReady, limitar);
 require('./chips').registerChips(router, pool, requiereSesion, limitar, tableReady);
 require('./blackjack')(router, pool, requiereSesion, limitar, tableReady, APUESTA_MAXIMA);
 require('./poker')(router, pool, requiereSesion, limitar, tableReady, APUESTA_MAXIMA);

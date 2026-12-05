@@ -38,7 +38,7 @@ module.exports = function registerPoker(router, pool, session, limit, ready, max
       const jugador = deck.slice(0,5), crupier = deck.slice(5,10);
       const playerRank = rank(jugador), dealerRank = rank(crupier);
       const difference = playerRank.map((value,index) => value - (dealerRank[index] || 0)).find(value => value !== 0) || 0;
-      const won = difference > 0 ? Math.floor(cantidad * 19 / 10) : difference === 0 ? cantidad : 0;
+      const won = difference > 0 ? Math.floor(cantidad * 18 / 10) : difference === 0 ? cantidad : 0;
       account.chips[valorFicha] += won - cantidad;
       const prize = won * valorFicha;
       const result = { jugador, crupier, rangoJugador: playerRank[0], rangoCrupier: dealerRank[0],

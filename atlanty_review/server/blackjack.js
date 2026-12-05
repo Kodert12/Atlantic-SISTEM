@@ -69,7 +69,7 @@ module.exports = function registerBlackjack(router, pool, requireSession, limit,
         }
         const dealer = total(hand.dealer);
         if (player > 21 || (dealerNatural && !natural)) prize = 0;
-        else if (natural && !dealerNatural) prize = Math.floor((hand.bet / (hand.chip_value || 1)) * 11 / 5) * (hand.chip_value || 1);
+        else if (natural && !dealerNatural) prize = hand.bet * 2;
         else if (dealer > 21 || player > dealer) prize = hand.bet * 2;
         else prize = player === dealer ? hand.bet : 0;
 

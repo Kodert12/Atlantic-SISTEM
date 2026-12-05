@@ -284,7 +284,18 @@ async function writeCollection(client, key, records, isAdmin) {
   for (let i = 0; i < records.length; i++) {
     const r = records[i] || {};
     const appId = ids[i];
-    if (key === 'clients') delete r.portalBalance;
+    if (key === 'clients') {
+      delete r.portalBalance;
+      const { rows: [current] } = await client.query(
+        'SELECT payload FROM public.clients WHERE app_id=$1 FOR UPDATE', [appId]);
+      const data = current?.payload;
+      if (data?.membershipPurchaseId && data.membershipPurchaseId !== r.membershipPurchaseId) {
+        for (const field of ['tier','membershipPrice','membershipStart','membershipEnd','membershipStatus',
+          'paymentStatus','membershipPayment','membershipPaidAt','membershipReference','membershipPurchaseId']) {
+          r[field] = data[field];
+        }
+      }
+    }
     if (key === 'promos') {
       const { rows: [current] } = await client.query(
         'SELECT payload FROM public.promotions WHERE app_id=$1 FOR UPDATE', [appId]);

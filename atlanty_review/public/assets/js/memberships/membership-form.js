@@ -30,7 +30,7 @@ function openMemberForm(id,preferred){
   >${
     st
   }
-  </option>`).join('')}</select></div><div class="field"><label>Método de pago</label><select name="membershipPayment">${['No indicado','Efectivo','Tarjeta','Transferencia','Yape / Plin','Otro'].map(st=>`<option ${
+  </option>`).join('')}</select></div><div class="field"><label>Método de pago</label><select name="membershipPayment">${['No indicado','Efectivo','Tarjeta','Transferencia','Yape / Plin','Créditos demo','Otro'].map(st=>`<option ${
     c.membershipPayment===st?'selected':''
   }
   >${

@@ -47,7 +47,7 @@ async function grantWelcomeBonus(db, recharge) {
   const offer = await welcomeCampaign(db, recharge.account_id, recharge.welcome_code, true);
   if (!offer) return 0;
   // Un céntimo de beneficio promocional equivale a un crédito demo.
-  const bonus = Math.floor(recharge.amount_cents * offer.percent / 100);
+  const bonus = Math.min(2500, Math.floor(recharge.amount_cents * offer.percent / 100));
   const claims = Array.isArray(offer.payload.claims) ? offer.payload.claims : [];
   const cost = claims.reduce((total, entry) => total + Math.round(Number(entry.cost || 0) * 100), 0);
   if (!bonus || claims.some(entry => String(entry.clientId) === offer.app_id)

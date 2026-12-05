@@ -131,14 +131,14 @@
     <div class="panel">
       <h2>Tragamonedas</h2>
       <div class="reels"><div class="reel" id="r0">🍒</div><div class="reel" id="r1">🍋</div><div class="reel" id="r2">🔔</div></div>
-      <div class="msg" id="slotMsg" aria-live="polite">Un par devuelve la apuesta. Tres iguales pagan 6×, o 20× con tres sietes.</div>
+      <div class="msg" id="slotMsg" aria-live="polite">Un par devuelve la apuesta. Tres iguales pagan 5×, o 15× con tres sietes.</div>
       <div class="row centered"><button id="spin" type="button">Girar</button></div>
     </div>
 
     <div class="panel">
       <h2>Ruleta</h2>
       <div class="ball" id="ball">–</div>
-      <div class="msg" id="rouMsg" aria-live="polite">Elige rojo o negro. El color ganador devuelve 1,95× en total, redondeado hacia abajo a fichas enteras.</div>
+      <div class="msg" id="rouMsg" aria-live="polite">Elige rojo o negro. El color ganador devuelve 1,85× en total, redondeado hacia abajo a fichas enteras.</div>
       <div class="bets">
         <button class="red" data-c="rojo" type="button">Rojo</button>
         <button class="black" data-c="negro" type="button">Negro</button>
@@ -147,14 +147,14 @@
     <div class="panel">
       <h2>Dados</h2>
       <div class="reels" aria-hidden="true"><div class="reel" id="dice-one">⚀</div><div class="reel" id="dice-two">⚅</div></div>
-      <p class="muted">Acierta si la suma es menor o mayor que 7. El 7 pierde. Un acierto paga 2,2×.</p>
+      <p class="muted">Acierta si la suma es menor o mayor que 7. El 7 pierde. Un acierto paga 2,1×.</p>
       <p id="dice-msg" class="msg" role="status"></p>
       <div class="row centered"><button type="button" data-game="dados" data-choice="bajo">Menos de 7</button><button type="button" data-game="dados" data-choice="alto">Más de 7</button></div>
     </div>
     <div class="panel">
       <h2>Cara o sello</h2>
       <div class="reels" aria-hidden="true"><div class="reel coin-face" id="coin-face">◈</div></div>
-      <p class="muted">Elige un lado. Un acierto paga 1,9×.</p>
+      <p class="muted">Elige un lado. Un acierto paga 1,8×.</p>
       <p id="coin-msg" class="msg" role="status"></p>
       <div class="row centered"><button type="button" data-game="moneda" data-choice="cara">Cara</button><button type="button" data-game="moneda" data-choice="sello">Sello</button></div>
     </div>
@@ -184,7 +184,7 @@
         <div><h3>Crupier</h3><div id="bj-dealer" class="blackjack-cards"></div></div>
         <div><h3 id="bj-player-title">Tu mano</h3><div id="bj-player" class="blackjack-cards"></div></div>
       </div>
-      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack natural paga 6:5 de ganancia, redondeada hacia abajo a fichas del mismo valor.</p>
+      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Una mano ganadora devuelve el doble de las fichas apostadas.</p>
       <div class="row">
         <button id="bj-deal" type="button">Apostar y repartir</button>
         <button id="bj-hit" type="button" class="alt hide">Pedir carta</button>
@@ -193,7 +193,7 @@
     </div>
     <div class="panel blackjack-table">
       <h2>Póker de cinco cartas</h2>
-      <p class="muted">Gana la mejor mano. Un empate devuelve las fichas. Si ganas, recibes 1,9× la apuesta, redondeada hacia abajo a fichas del mismo valor.</p>
+      <p class="muted">Gana la mejor mano. Un empate devuelve las fichas. Si ganas, recibes 1,8× la apuesta, redondeada hacia abajo a fichas del mismo valor.</p>
       <fieldset class="table-stake" id="poker-stake">
         <legend>Elige tus fichas</legend>
         <div class="table-chips" id="poker-chips"></div>
@@ -242,6 +242,18 @@
     <p id="profile-status" class="profile-status" role="status"></p>
     <div class="row"><button type="submit">Guardar cambios</button><a class="button button-quiet" href="/juegos">Volver a juegos</a></div>
   </form>
+  <section class="account-service" aria-labelledby="purchase-title">
+    <h2 id="purchase-title">Membresías</h2>
+    <p id="purchase-current" class="muted">Consultando planes…</p>
+    <form id="membership-purchase" class="hide">
+      <label for="purchase-plan">Elige tu plan</label>
+      <select id="purchase-plan" required></select>
+      <p id="purchase-benefit" class="muted"></p>
+      <p class="muted">Vigencia de 365 días. El equipo confirma las ofertas y reservas por el chat.</p>
+      <div class="row"><button type="submit">Comprar con créditos</button><button type="button" class="alt" id="membership-support">Consultar beneficios</button></div>
+    </form>
+    <p id="purchase-status" role="status"></p>
+  </section>
   <section class="account-service" aria-labelledby="coupon-title">
     <h2 id="coupon-title">Activar cupón</h2>
     <form id="coupon-form">
@@ -263,7 +275,7 @@
       </select></div>
       <div><label for="recharge-reference">Referencia o código de operación</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
       <div><label for="recharge-welcome">Cupón de primera recarga (opcional)</label><input id="recharge-welcome" maxlength="24" autocapitalize="characters" spellcheck="false"></div>
-      <p class="wide muted">El bono, si aplica, se abona una vez al aprobar Caja la primera recarga. Cada S/ 1 de bono equivale a 100 créditos de demostración.</p>
+      <p class="wide muted">El bono, si aplica, se abona una vez al aprobar Caja la primera recarga. El bono máximo es S/ 25 equivalentes a 2.500 créditos de demostración.</p>
       <div class="wide row"><button type="submit">Enviar a Caja</button><button id="recharge-refresh" type="button" class="alt">Actualizar estado</button></div>
     </form>
     <p id="recharge-status" role="status"></p>
@@ -402,6 +414,7 @@ function showCustomerPage() {
     show("profile");
     loadRecharges();
     refreshCreditBalance();
+    loadMemberships();
   } else {
     show("lobby");
     resumeBlackjack();
@@ -668,6 +681,67 @@ $("service-drink").onsubmit = event => {
     "Pedido enviado. El equipo responderá por este chat.");
 };
 
+let membershipPlans = {};
+let purchaseAttempt = null;
+
+function showMembershipBenefit() {
+  $("purchase-benefit").textContent = membershipPlans[$("purchase-plan").value]?.food || "";
+}
+
+async function loadMemberships() {
+  const result = await api("/membresias");
+  if (!result.ok) {
+    $("purchase-current").textContent = result.error;
+    return;
+  }
+  const { account, plans } = result.data;
+  membershipPlans = plans;
+  const end = account.membership_end?.slice(0, 10);
+  $("purchase-current").textContent = account.tier
+    ? account.tier + " · " + (account.membership_status || "Sin estado") + (end ? " · Vigencia hasta " + end : "")
+    : "Aún no tienes una membresía.";
+  const select = $("purchase-plan");
+  const previous = select.value;
+  select.replaceChildren(...Object.entries(plans).map(([name, plan]) => new Option(
+    name + " · " + (plan.price * 100).toLocaleString("es-PE") + " créditos", name)));
+  if (Object.hasOwn(plans, previous)) select.value = previous;
+  showMembershipBenefit();
+  $("membership-purchase").classList.remove("hide");
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Lima" });
+  $("membership-purchase").querySelector('button[type="submit"]').disabled =
+    account.membership_status === "Activa" && (!end || end >= today);
+}
+
+$("purchase-plan").onchange = showMembershipBenefit;
+$("membership-support").onclick = () => {
+  if ($("support-team").disabled) return;
+  $("support-team").value = "membresias";
+  $("support-team").onchange();
+  if (!supportPanel.open) supportLaunch.click();
+  $("support-text").focus();
+};
+$("membership-purchase").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  const plan = $("purchase-plan").value;
+  const price = membershipPlans[plan]?.price * 100;
+  if (!price || !window.confirm("¿Comprar " + plan + " por " + price + " créditos de demostración?")) return;
+  if (purchaseAttempt?.plan !== plan) purchaseAttempt = { plan, requestKey: crypto.randomUUID() };
+  button.disabled = true;
+  try {
+    const response = await api("/membresias", purchaseAttempt);
+    $("purchase-status").textContent = response.ok ? response.data.message : response.error;
+    if (response.ok) {
+      purchaseAttempt = null;
+      setCreditBalance(response.data.creditos);
+      await loadMemberships();
+    } else button.disabled = false;
+  } catch (error) {
+    button.disabled = false;
+    $("purchase-status").textContent = "No se pudo confirmar la compra.";
+  }
+};
+
 async function loadRecharges() {
   const result = await api("/recharges");
   if (!result.ok) {
@@ -680,7 +754,7 @@ async function loadRecharges() {
     if (row.credited_credits > 0) item.textContent += " · +" + row.credited_credits + " créditos";
     if (row.welcome_code) {
       item.textContent += " · Cupón " + row.welcome_code;
-      if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + row.welcome_bonus_credits + " créditos";
+      if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + soles.format(row.welcome_bonus_credits / 100) + " en créditos demo";
       else if (row.status === "aprobada") item.textContent += " · Cupón sin bono";
     }
     return item;
