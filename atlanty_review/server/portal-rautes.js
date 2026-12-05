@@ -215,6 +215,9 @@ router.post('/cupon', requiereSesion, limitar(8, 60_000), async (req, res) => {
     if (!offer || offer.client_status !== 'Activo') {
       return res.status(404).json({ error: 'Ese cupón no está disponible para tu cuenta.' });
     }
+    if (Number(offer.payload.welcomePercent) > 0) {
+      return res.status(400).json({ error: 'Ingresa este código en el formulario de tu primera recarga.' });
+    }
     const claims = Array.isArray(offer.payload.claims) ? offer.payload.claims : [];
     const cost = Number(offer.payload.unitCost || 0);
     const spent = claims.reduce((sum, claim) => sum + Number(claim.cost || 0), 0);

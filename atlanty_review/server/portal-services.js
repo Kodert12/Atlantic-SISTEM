@@ -23,6 +23,41 @@ async function messages(pool, condition, params) {
   return rows;
 }
 
+async function welcomeCampaign(db, accountId, code, lock = false) {
+  const { rows } = await db.query(`
+    SELECT p.id,p.payload,c.app_id,to_char(now() AT TIME ZONE 'America/Lima','YYYY-MM-DD') AS day
+    FROM public.promotions p CROSS JOIN public.portal_accounts a
+    JOIN public.clients c ON c.id=a.client_id
+    WHERE a.id=$1 AND upper(p.payload->>'code')=$2 AND p.status='Activa' AND c.status='Activo'
+      AND (now() AT TIME ZONE 'America/Lima')::date BETWEEN p.start_date AND p.end_date
+      AND p.segment IN ('Todos',c.tier)
+    ${lock ? 'FOR UPDATE OF p' : ''}`, [accountId, code]);
+  const offer = rows.length === 1 ? rows[0] : null;
+  const percent = Number(offer?.payload?.welcomePercent);
+  return Number.isInteger(percent) && percent >= 1 && percent <= 100 ? { ...offer, percent } : null;
+}
+
+async function grantWelcomeBonus(db, recharge) {
+  const { rows: [previous] } = await db.query(`
+    SELECT 1 FROM public.portal_recharges WHERE account_id=$1 AND status='aprobada' AND id<>$2 LIMIT 1`,
+    [recharge.account_id,recharge.id]);
+  if (previous) return 0;
+  const offer = await welcomeCampaign(db, recharge.account_id, recharge.welcome_code, true);
+  if (!offer) return 0;
+  // Un céntimo de beneficio promocional equivale a un crédito demo.
+  const bonus = Math.floor(recharge.amount_cents * offer.percent / 100);
+  const claims = Array.isArray(offer.payload.claims) ? offer.payload.claims : [];
+  const cost = claims.reduce((total, entry) => total + Math.round(Number(entry.cost || 0) * 100), 0);
+  if (!bonus || claims.some(entry => String(entry.clientId) === offer.app_id)
+      || (offer.payload.limit > 0 && claims.length >= offer.payload.limit)
+      || (offer.payload.budget > 0 && cost + bonus > Math.round(offer.payload.budget * 100))) return 0;
+  claims.push({ clientId: Number(offer.app_id), date: offer.day, cost: bonus / 100 });
+  await db.query('UPDATE public.portal_recharges SET welcome_bonus_credits=$2 WHERE id=$1', [recharge.id,bonus]);
+  await db.query('UPDATE public.portal_accounts SET credits=credits+$2 WHERE id=$1', [recharge.account_id,bonus]);
+  await db.query("UPDATE public.promotions SET payload=jsonb_set(payload,'{claims}',$2::jsonb) WHERE id=$1", [offer.id,JSON.stringify(claims)]);
+  return bonus;
+}
+
 function portalServices(router, pool, customer, limit) {
   router.get('/support/:team', customer, async (req, res) => {
     if (!Object.hasOwn(teams, req.params.team)) return res.sendStatus(404);
@@ -53,7 +88,7 @@ function portalServices(router, pool, customer, limit) {
 
   router.get('/recharges', customer, async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT id, amount_cents, reference, payment_method, status, created_at
+      SELECT id, amount_cents, reference, payment_method, status, created_at, welcome_code, welcome_bonus_credits
       FROM public.portal_recharges WHERE account_id = $1 ORDER BY id DESC LIMIT 50
     `, [req.accountId]);
     res.json(rows);
@@ -62,6 +97,10 @@ function portalServices(router, pool, customer, limit) {
   router.post('/recharges', customer, limit(8, 60000), async (req, res) => {
     const amount = req.body?.amount_cents;
     const method = req.body?.payment_method;
+    const welcomeCode = messageBody(req.body?.welcome_code).toUpperCase();
+    if (welcomeCode && !/^[A-Z0-9_-]{1,24}$/.test(welcomeCode)) {
+      return res.status(400).json({ error: 'El código del cupón no es válido.' });
+    }
     if (!['yape','visa','mastercard'].includes(method)) {
       return res.status(400).json({ error: 'Selecciona Yape, Visa o Mastercard.' });
     }
@@ -81,8 +120,17 @@ function portalServices(router, pool, customer, limit) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Alcanzaste el límite diario de recargas de S/ 500.' });
       }
-      await client.query('INSERT INTO public.portal_recharges(account_id, amount_cents, reference, payment_method) VALUES ($1, $2, $3, $4)',
-        [req.accountId, amount, reference, method]);
+      if (welcomeCode) {
+        const campaign = await welcomeCampaign(client, req.accountId, welcomeCode);
+        const { rows: [previous] } = await client.query(
+          "SELECT 1 FROM public.portal_recharges WHERE account_id=$1 AND status='aprobada' LIMIT 1", [req.accountId]);
+        if (!campaign || previous) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'Ese cupón solo está disponible para la primera recarga aprobada.' });
+        }
+      }
+      await client.query(`INSERT INTO public.portal_recharges(account_id,amount_cents,reference,payment_method,welcome_code)
+        VALUES ($1,$2,$3,$4,$5)`, [req.accountId,amount,reference,method,welcomeCode || null]);
       await client.query('COMMIT');
       return res.status(201).json({ status: 'pendiente' });
     } catch (error) {
@@ -212,13 +260,13 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
     const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
     const { rows } = await pool.query(`
       WITH accounts AS (
-        SELECT a.id, c.name AS client, a.email, a.credits
+        SELECT a.id, c.name AS client, a.credits
         FROM public.portal_accounts a JOIN public.clients c ON c.id = a.client_id
-        WHERE strpos(lower(c.name), lower($1)) > 0 OR strpos(lower(a.email), lower($1)) > 0
+        WHERE strpos(lower(c.name), lower($1)) > 0
         ORDER BY lower(c.name), a.id
         LIMIT 100
       )
-      SELECT a.id, a.client, a.email, a.credits,
+      SELECT a.id, a.client, a.credits,
              coalesce(plays.bet, 0) AS wagered_credits,
              coalesce(plays.prize, 0) AS prize_credits,
              coalesce(plays.bet - plays.prize, 0) AS net_credits,
@@ -241,7 +289,7 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
 
   app.get('/api/crm/portal/recharges', requireAuth, requireModule('transactions'), enabled, async (_req, res) => {
     const { rows } = await pool.query(`
-      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.payment_method, r.status, r.created_at
+      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.payment_method, r.status, r.created_at, r.welcome_code, r.welcome_bonus_credits
       FROM public.portal_recharges r JOIN public.portal_accounts a ON a.id = r.account_id
       JOIN public.clients c ON c.id = a.client_id
       ORDER BY (r.status = 'pendiente') DESC, r.id DESC LIMIT 150
@@ -269,11 +317,15 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
             WHERE previous.account_id = r.account_id AND previous.status = 'aprobada'
               AND previous.reviewed_at >= ${TODAY}
           ) <= $4)
-        RETURNING r.id
+        RETURNING r.id,r.account_id,r.amount_cents,r.welcome_code
       `, [req.params.id, status, req.user, LIMIT_CENTS]);
+      if (!result) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'La solicitud ya se revisó, no existe o excede el límite diario de S/ 500.' });
+      }
+      const bonus = status === 'aprobada' && result.welcome_code ? await grantWelcomeBonus(client, result) : 0;
       await client.query('COMMIT');
-      if (!result) return res.status(409).json({ error: 'La solicitud ya se revisó, no existe o excede el límite diario de S/ 500.' });
-      return res.json({ status });
+      return res.json({ status, welcome_bonus_credits: bonus });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;

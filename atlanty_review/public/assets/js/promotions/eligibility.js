@@ -48,7 +48,7 @@ function promoClaims(x){
 
 // promoCanRedeem — eligibility.js
 function promoCanRedeem(x){
-  return promoEffective(x)==='Activa'&&(!promoNum(x.limit)||promoClaims(x)<promoNum(x.limit))&&(!promoNum(x.budget)||promoCost(x)+promoNum(x.unitCost)<=promoNum(x.budget))
+  return !promoNum(x.welcomePercent)&&promoEffective(x)==='Activa'&&(!promoNum(x.limit)||promoClaims(x)<promoNum(x.limit))&&(!promoNum(x.budget)||promoCost(x)+promoNum(x.unitCost)<=promoNum(x.budget))
 }
 
 // promoBadge — eligibility.js

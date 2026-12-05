@@ -178,3 +178,13 @@ ALTER TABLE public.portal_conversations ADD COLUMN IF NOT EXISTS topic text
 
 ALTER TABLE public.portal_recharges ADD COLUMN IF NOT EXISTS payment_method text
   CHECK (payment_method IN ('yape','visa','mastercard'));
+
+ALTER TABLE public.portal_recharges ADD COLUMN IF NOT EXISTS welcome_code text;
+ALTER TABLE public.portal_recharges ADD COLUMN IF NOT EXISTS welcome_bonus_credits integer NOT NULL DEFAULT 0
+  CHECK (welcome_bonus_credits >= 0);
+CREATE UNIQUE INDEX IF NOT EXISTS portal_one_welcome_bonus_per_account
+  ON public.portal_recharges(account_id) WHERE welcome_bonus_credits > 0;
+
+ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.clients, public.portal_accounts, public.portal_recharges,
+  public.portal_conversations, public.portal_messages FROM PUBLIC, anon, authenticated;

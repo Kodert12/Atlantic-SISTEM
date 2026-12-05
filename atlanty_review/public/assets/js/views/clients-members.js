@@ -9,6 +9,25 @@ function renderClientsMembers(v) {
   });
   const isMember=page==='members';
   const showBalance = Boolean(atlantySession.permissions.transactions);
+  if (atlantySession.role !== 'admin') {
+    const columns = ['Cliente', 'Membresía', 'Estado'];
+    if (showBalance) columns.push('Recargas aprobadas');
+    v.innerHTML = heading(isMember ? 'Membresías' : 'Clientes', '') + `<div class="panel">
+      <div class="toolbar"><input id="restricted-client-search" type="search" aria-label="Buscar cliente" placeholder="Buscar cliente" value="${esc(filter)}"></div>
+      ${table(columns,arr.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.tier || 'Sin membresía')}</td>
+      <td>${esc(c.status)}</td>${showBalance ? `<td>${c.portalBalance ? money(c.portalBalance.soles) : '—'}</td>` : ''}</tr>`))}
+    </div>`;
+    const search = v.querySelector('#restricted-client-search');
+    search.oninput = event => {
+      const position = event.target.selectionStart;
+      filter = event.target.value;
+      renderClientsMembers(v);
+      const next = v.querySelector('#restricted-client-search');
+      next.focus();
+      if (position !== null) next.setSelectionRange(position,position);
+    };
+    return;
+  }
   const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
   const hero=isMember?`<div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div>`:'';
   v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes','',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${

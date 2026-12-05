@@ -290,6 +290,10 @@ app.get('/api/state', requireAuth, async (req, res) => {
   try {
     const result = {};
     for (const key of COLLECTIONS) result[key] = req.permissions[key] ? await readCollection(client,key) : [];
+    if (req.role !== 'admin') {
+      result.clients = result.clients.map(({ id, name, tier, status, marketingConsent, membershipStatus }) =>
+        ({ id, name, tier, status, marketingConsent, membershipStatus }));
+    }
     if (req.permissions.clients && req.permissions.transactions && portalAvailable) {
       const accounts = await client.query(`
         SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,
@@ -426,11 +430,16 @@ const portalServicesReady = (async () => {
     return false;
   }
 })();
+app.use('/api/crm/portal', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 require('./server/portal-services').crmServices(app, pool, requireAuth, requireModule, portalServicesReady);
 
 
 /* ---------- Frontend ---------- */
 app.use('/api/portal', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
   if (!pool || !process.env.PORTAL_SECRET || process.env.PORTAL_SECRET.length < 24) return res.status(503).json({error:'Portal no configurado.'});
   if (!await portalReady) return res.status(503).json({ error: 'El portal no está disponible temporalmente.' });
   res.locals.portalServicesReady = await portalServicesReady;

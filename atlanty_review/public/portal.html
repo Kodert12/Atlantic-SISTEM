@@ -260,6 +260,8 @@
         <option value="">Selecciona un método</option><option value="yape">Yape</option><option value="visa">Visa</option><option value="mastercard">Mastercard</option>
       </select></div>
       <div><label for="recharge-reference">Referencia o código de operación</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
+      <div><label for="recharge-welcome">Cupón de primera recarga (opcional)</label><input id="recharge-welcome" maxlength="24" autocapitalize="characters" spellcheck="false"></div>
+      <p class="wide muted">El bono, si aplica, se abona una vez al aprobar Caja la primera recarga. Cada S/ 1 de bono equivale a 100 créditos de demostración.</p>
       <div class="wide row"><button type="submit">Enviar a Caja</button><button id="recharge-refresh" type="button" class="alt">Actualizar estado</button></div>
     </form>
     <p id="recharge-status" role="status"></p>
@@ -673,6 +675,11 @@ async function loadRecharges() {
   const items = result.data.map(row => {
     const item = document.createElement("li");
     item.textContent = `${soles.format(row.amount_cents / 100)} · ${paymentMethods[row.payment_method] || "Método sin registrar"} · ${row.reference} · ${row.status}`;
+    if (row.welcome_code) {
+      item.textContent += " · Cupón " + row.welcome_code;
+      if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + row.welcome_bonus_credits + " créditos";
+      else if (row.status === "aprobada") item.textContent += " · Cupón sin bono";
+    }
     return item;
   });
   if (!items.length) {
@@ -693,6 +700,7 @@ $("recharge-form").onsubmit = async event => {
     const result = await api("/recharges", {
       amount_cents: Math.round($("recharge-amount").valueAsNumber * 100),
       payment_method: $("recharge-method").value,
+      welcome_code: $("recharge-welcome").value,
       reference: $("recharge-reference").value
     });
     $("recharge-status").textContent = result.ok ? "Solicitud enviada para revisión." : result.error;

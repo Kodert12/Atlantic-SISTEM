@@ -65,7 +65,7 @@ function renderPortalBalances(view) {
   view.innerHTML = heading('Saldos del portal', 'Consulta las apuestas y los créditos disponibles de cada cliente.') + `
     <div class="panel">
       <form id="portal-balance-search" class="toolbar">
-        <label for="portal-balance-query">Nombre o correo</label>
+        <label for="portal-balance-query">Nombre</label>
         <input type="search" id="portal-balance-query" maxlength="120">
         <button class="primary" type="submit">Consultar</button>
       </form>
@@ -89,7 +89,7 @@ function renderPortalBalances(view) {
       }
       list.innerHTML = table(['Cliente', 'Saldo actual (créditos)', 'Apostado (créditos)', 'Premios (créditos)',
         'Consumo neto (créditos)', 'Recargas aprobadas', 'Recargas pendientes'],
-        rows.map(row => `<tr><td><b>${esc(row.client)}</b><div class="sub">${esc(row.email)}</div></td>
+        rows.map(row => `<tr><td><b>${esc(row.client)}</b></td>
           <td>${credits.format(row.credits)}</td><td>${credits.format(row.wagered_credits)}</td>
           <td>${credits.format(row.prize_credits)}</td><td>${credits.format(row.net_credits)}</td>
           <td>${money(row.approved_cents / 100)}</td><td>${money(row.pending_cents / 100)}</td></tr>`));
@@ -107,9 +107,9 @@ async function renderPortalRecharges(view) {
   try {
     const rows = await fetchPortalCRM('recharges');
     if (!panel.isConnected) return;
-    panel.innerHTML = table(['Cliente', 'Importe', 'Método', 'Referencia', 'Estado', 'Fecha', 'Revisión'],
+    panel.innerHTML = table(['Cliente', 'Importe', 'Método', 'Referencia', 'Cupón', 'Estado', 'Fecha', 'Revisión'],
       rows.map(row => `<tr><td>${esc(row.client)}</td><td>${money(row.amount_cents / 100)}</td><td>${esc(({ yape: "Yape", visa: "Visa", mastercard: "Mastercard" })[row.payment_method] || "Sin registrar")}</td><td>${esc(row.reference)}</td>
-        <td>${esc(row.status)}</td><td>${esc(portalDate(row.created_at))}</td><td>${row.status === 'pendiente' && canEditRoute('portal-recharges')
+        <td>${esc(row.welcome_code || "—")}${row.welcome_bonus_credits > 0 ? `<div class="sub">${Number(row.welcome_bonus_credits)} créditos</div>` : ""}</td><td>${esc(row.status)}</td><td>${esc(portalDate(row.created_at))}</td><td>${row.status === 'pendiente' && canEditRoute('portal-recharges')
       ? `<button class="light" data-review="aprobada" data-id="${esc(row.id)}">Aprobar</button>
          <button class="light" data-review="rechazada" data-id="${esc(row.id)}">Rechazar</button>` : '—'}</td></tr>`));
     panel.querySelectorAll('[data-review]').forEach(button => {
