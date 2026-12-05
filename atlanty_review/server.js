@@ -258,6 +258,13 @@ async function writeCollection(client, key, records, isAdmin) {
     const r = records[i] || {};
     const appId = ids[i];
     if (key === 'clients') delete r.portalBalance;
+    if (key === 'promos') {
+      const { rows: [current] } = await client.query(
+        'SELECT payload FROM public.promotions WHERE app_id=$1 FOR UPDATE', [appId]);
+      const claims = new Map((current?.payload?.claims || []).map(claim => [String(claim.clientId), claim]));
+      for (const claim of r.claims || []) if (!claims.has(String(claim.clientId))) claims.set(String(claim.clientId), claim);
+      r.claims = [...claims.values()];
+    }
     const payload = JSON.stringify({ ...r, id: asNumberId(appId) });
     if (key === 'clients') {
       const doc = String(r.doc || `ATLANTY-${appId}`);
@@ -438,7 +445,7 @@ app.get(['/login', '/registro'], (req, res, next) => {
   if (readSession(req)) return res.redirect('/admin/dashboard');
   return next();
 });
-app.get(['/', '/registro', '/login', '/juegos', '/mi-cuenta'], (_req, res) =>
+app.get(['/', '/registro', '/login', '/juegos', '/mi-cuenta', '/recuperar'], (_req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'portal.html')));
 app.get(['/solitario', '/solitaire.html'], (_req, res) => res.redirect('/juegos'));
 app.get('/admin/login', (req, res) => {

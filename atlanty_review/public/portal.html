@@ -60,8 +60,12 @@
 
   <form id="formReg">
     <div class="access-fields">
-      <div><label for="rn">Nombre completo</label><input id="rn" autocomplete="name" maxlength="120" required></div>
-      <div><label for="re">Correo</label><input id="re" type="email" autocomplete="email" maxlength="160" required></div>
+      <div><label for="rn">Nombres</label><input id="rn" autocomplete="given-name" maxlength="120" required></div>
+      <div><label for="rs">Apellidos</label><input id="rs" autocomplete="family-name" maxlength="120" required></div>
+      <div><label for="ra">Dirección</label><input id="ra" autocomplete="street-address" maxlength="200" required></div>
+      <div><label for="rci">Ciudad</label><input id="rci" autocomplete="address-level2" maxlength="100" required></div>
+      <div><label for="rg">Género</label><select id="rg" required><option value="">Selecciona</option><option>Masculino</option><option>Femenino</option><option>Prefiero no indicar</option></select></div>
+      <div><label for="re">Correo</label><input id="re" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="160" required></div>
       <div><label for="rt">Teléfono</label><input id="rt" type="tel" autocomplete="tel" maxlength="30" required></div>
       <div><label for="rb">Fecha de nacimiento</label><input id="rb" type="date" autocomplete="bday" required></div>
       <div class="wide">
@@ -79,12 +83,30 @@
     <label for="le">Correo o nombre de usuario</label><input id="le" autocomplete="username" autocapitalize="none" maxlength="160" required>
     <label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="current-password" required>
     <div class="err" id="errLog" role="alert"></div>
-    <div class="row"><button type="submit">Ingresar</button></div>
+    <div class="row"><button type="submit">Ingresar</button><a class="button button-quiet" href="/recuperar">Olvidé mi contraseña</a></div>
   </form>
   </div>
 </section>
 
 <!-- JUEGOS -->
+<section id="recovery" class="panel profile hide" aria-labelledby="recovery-title">
+  <h1 id="recovery-title">Recuperar contraseña</h1>
+  <form id="recovery-form">
+    <label for="recovery-email">Correo de la cuenta</label>
+    <input id="recovery-email" inputmode="email" autocomplete="email" maxlength="160" required>
+    <div class="row"><button type="submit">Enviar enlace</button></div>
+  </form>
+  <form id="reset-form" class="hide">
+    <label for="reset-password">Nueva contraseña</label>
+    <input id="reset-password" type="password" autocomplete="new-password" minlength="8" maxlength="100" required>
+    <label for="reset-confirm">Confirma la nueva contraseña</label>
+    <input id="reset-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="100" required>
+    <div class="row"><button type="submit">Cambiar contraseña</button></div>
+  </form>
+  <p id="recovery-status" role="status"></p>
+  <a href="/login">Volver a ingresar</a>
+</section>
+
 <section id="lobby" class="hide">
   <div class="top">
     <div><h1 id="hola">Bienvenido</h1><p class="muted">Juegos con créditos de demostración.</p></div>
@@ -132,7 +154,7 @@
   <form id="profile-form">
     <div class="access-fields">
       <div class="wide"><label for="profile-name">Nombre completo</label><input id="profile-name" autocomplete="name" maxlength="120" required></div>
-      <div><label for="profile-email">Correo de ingreso</label><input id="profile-email" type="email" autocomplete="email" maxlength="160" required></div>
+      <div><label for="profile-email">Correo de ingreso</label><input id="profile-email" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="160" required></div>
       <div><label for="profile-phone">Teléfono</label><input id="profile-phone" type="tel" autocomplete="tel" maxlength="30" required></div>
       <div class="wide"><label for="profile-current">Contraseña actual</label><input id="profile-current" type="password" autocomplete="current-password" maxlength="100" required></div>
       <div><label for="profile-password">Nueva contraseña (opcional)</label><input id="profile-password" type="password" autocomplete="new-password" minlength="8" maxlength="100"></div>
@@ -142,6 +164,15 @@
     <p id="profile-status" class="profile-status" role="status"></p>
     <div class="row"><button type="submit">Guardar cambios</button><a class="button button-quiet" href="/juegos">Volver a juegos</a></div>
   </form>
+  <section class="account-service" aria-labelledby="coupon-title">
+    <h2 id="coupon-title">Activar cupón</h2>
+    <form id="coupon-form">
+      <label for="coupon-code">Código del cupón</label>
+      <input id="coupon-code" maxlength="64" required>
+      <div class="row"><button type="submit">Activar</button></div>
+    </form>
+    <p id="coupon-status" role="status"></p>
+  </section>
   <section class="account-service" aria-labelledby="recharges-title">
     <h2 id="recharges-title">Recargas en soles</h2>
     <p class="muted">Si ya realizaste un pago, registra la referencia para que Caja lo verifique. Límite diario de solicitudes de S/ 500.</p>
@@ -194,7 +225,7 @@ var token = null, credits = 1000;
 try{ token = sessionStorage.getItem("tk"); }catch(e){}
 
 function show(section) {
-  for (const id of ["welcome", "auth", "lobby", "profile"]) {
+  for (const id of ["welcome", "auth", "lobby", "profile", "recovery"]) {
     $(id).classList.toggle("hide", id !== section);
   }
   document.querySelectorAll(".site-header nav a").forEach(link => {
@@ -272,9 +303,9 @@ function salirLocal() {
 
 $("formReg").onsubmit=async function(e){
   e.preventDefault();
-  var c={nombre:$("rn").value.trim().normalize("NFC"),email:$("re").value.trim(),telefono:$("rt").value.trim(),tipoDoc:$("rtd").value,documento:$("rd").value.trim(),nacimiento:$("rb").value,password:$("rp").value,acepta:$("rc").checked}, err="";
+  var c={nombre:$("rn").value.trim().normalize("NFC"),apellidos:$("rs").value.trim().normalize("NFC"),direccion:$("ra").value.trim(),ciudad:$("rci").value.trim(),genero:$("rg").value,email:$("re").value.trim(),telefono:$("rt").value.trim(),tipoDoc:$("rtd").value,documento:$("rd").value.trim(),nacimiento:$("rb").value,password:$("rp").value,acepta:$("rc").checked}, err="";
   if(!c.nombre||!c.email||!c.telefono||!c.nacimiento||!c.password||!c.documento) err="Completa todos los campos.";
-  else if(!nombreValido(c.nombre)) err=errorNombre;
+  else if(!nombreValido(c.nombre) || !nombreValido(c.apellidos) || !nombreValido(c.nombre + " " + c.apellidos)) err=errorNombre;
   else if(!/^[A-Za-z0-9]{4,20}$/.test(c.documento)) err="El documento solo puede tener letras y números (4 a 20).";
   else if(!/^\S+@\S+\.\S+$/.test(c.email)) err="Escribe un correo válido.";
   else if(c.password.length<8) err="La contraseña debe tener al menos 8 caracteres.";
@@ -488,11 +519,49 @@ async function restoreSession() {
 
 }
 
+const recoveryPage = location.pathname === "/recuperar";
+const resetToken = new URLSearchParams(location.hash.slice(1)).get("restablecer");
+if (recoveryPage && resetToken) {
+  history.replaceState(null, "", location.pathname);
+  $("recovery-title").textContent = "Cambia tu contraseña";
+  $("recovery-form").classList.add("hide");
+  $("reset-form").classList.remove("hide");
+}
+
+function bindPortalForm(id, route, fields, statusId) {
+  $(id).onsubmit = async event => {
+    event.preventDefault();
+    const status = $(statusId);
+    const payload = fields();
+    if (!payload) return;
+    const button = event.currentTarget.querySelector("button");
+    button.disabled = true;
+    status.textContent = "Procesando…";
+    try {
+      const response = await api(route, payload);
+      status.textContent = response.ok ? response.data.message : response.error;
+      if (response.ok && id === "reset-form") $(id).classList.add("hide");
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+bindPortalForm("recovery-form", "/recuperar", () => ({ email: $("recovery-email").value }), "recovery-status");
+bindPortalForm("reset-form", "/restablecer", () => {
+  const password = $("reset-password").value;
+  if (password !== $("reset-confirm").value) {
+    $("recovery-status").textContent = "Las contraseñas deben coincidir.";
+    return null;
+  }
+  return { token: resetToken, password };
+}, "recovery-status");
+bindPortalForm("coupon-form", "/cupon", () => ({ code: $("coupon-code").value }), "coupon-status");
+
 const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
 if (location.pathname === "/mi-cuenta" && !token) history.replaceState(null, "", "/login");
 setAccessMode(location.pathname !== "/registro");
-show(accessPage ? "auth" : "welcome");
-restoreSession();
+show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
+if (!recoveryPage) restoreSession();
 
 const gameButtons = [...document.querySelectorAll("#spin, [data-c]")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];

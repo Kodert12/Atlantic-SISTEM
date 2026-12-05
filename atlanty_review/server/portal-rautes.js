@@ -87,14 +87,19 @@ async function perfil(accountId) {
 
 // ---------- registro: crea el cliente en tu tabla clients (aparece en el CRM) ----------
 router.post('/registro', limitar(5, 60_000), async (req, res) => {
-  const nombre = typeof req.body.nombre === 'string' ? req.body.nombre.trim().normalize('NFC') : '';
+  const apellidos = typeof req.body.apellidos === 'string' ? req.body.apellidos.trim().normalize('NFC') : '';
+  const address = texto(req.body.direccion, 200), district = texto(req.body.ciudad, 100);
+  const gender = req.body.genero;
+  const nombres = typeof req.body.nombre === 'string' ? req.body.nombre.trim().normalize('NFC') : '';
   const email = texto(req.body.email, 160).toLowerCase();
   const tel = texto(req.body.telefono, 30), nac = texto(req.body.nacimiento, 10), pass = texto(req.body.password, 100);
   const tipoDoc = texto(req.body.tipoDoc, 20), doc = texto(req.body.documento, 20).toUpperCase();
 
-  if (!nombre || !email || !tel || !nac || !pass || !doc) return res.status(400).json({ error: 'Completa todos los campos.' });
-  if (!nombreValido(nombre)) return res.status(400).json({ error: errorNombre });
-  if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Correo no válido.' });
+  const nombre = [nombres, apellidos].filter(Boolean).join(" ");
+  if (!nombres || !apellidos || !address || !district || !email || !tel || !nac || !pass || !doc) return res.status(400).json({ error: 'Completa todos los campos.' });
+  if (!["Masculino", "Femenino", "Prefiero no indicar"].includes(gender)) return res.status(400).json({ error: "Selecciona una opción de género." });
+  if (!nombreValido(nombres) || !nombreValido(apellidos) || !nombreValido(nombre)) return res.status(400).json({ error: errorNombre });
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(email)) return res.status(400).json({ error: 'Correo no válido.' });
   if (!TIPOS_DOC.includes(tipoDoc) || !/^[A-Z0-9]{4,20}$/.test(doc)) return res.status(400).json({ error: 'Documento no válido.' });
   if (req.body.acepta !== true) return res.status(400).json({error:'Acepta las condiciones de la demo.'});
   if (pass.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
@@ -104,10 +109,10 @@ router.post('/registro', limitar(5, 60_000), async (req, res) => {
   try {
     await db.query('begin');
     const appId = String(-crypto.randomInt(1, 2**47));
-    const payload = JSON.stringify({id:Number(appId),name:nombre,doc,email,phone:tel,docType:tipoDoc,birthDate:nac,tier:'Silver',status:'Activo',visits:0});
+    const payload = JSON.stringify({id:Number(appId),name:nombre,firstName:nombres,lastName:apellidos,address,district,gender,doc,email,phone:tel,docType:tipoDoc,birthDate:nac,tier:'Silver',status:'Activo',visits:0});
     const cl = await db.query(
-      `insert into public.clients (name, doc, doc_type, email, phone, birth_date, tier, status, app_id, payload)
-       values ($1,$2,$3,$4,$5,$6,'Silver','Activo',$7,$8::jsonb) returning id`, [nombre, doc, tipoDoc, email, tel, nac, appId, payload]);
+      `insert into public.clients (name, doc, doc_type, email, phone, birth_date, tier, status, app_id, payload, address, district, gender)
+       values ($1,$2,$3,$4,$5,$6,'Silver','Activo',$7,$8::jsonb,$9,$10,$11) returning id`, [nombre, doc, tipoDoc, email, tel, nac, appId, payload, address, district, gender]);
     const ac = await db.query(
       `insert into public.portal_accounts (client_id, email, password_hash) values ($1,$2,$3) returning id`,
       [cl.rows[0].id, email, await hashPass(pass)]);
@@ -135,6 +140,102 @@ router.post('/login', limitar(10, 60_000), async (req, res) => {
   } catch (e) { console.error('login portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
 
+// El enlace caduca y su firma cambia en cuanto se cambia la contraseña.
+function resetSignature(account, expires) {
+  return crypto.createHmac('sha256', SECRET)
+    .update(JSON.stringify(['portal-password-reset', account.id, account.email, account.password_hash, expires]))
+    .digest('hex');
+}
+
+router.post('/recuperar', limitar(4, 15 * 60_000), async (req, res) => {
+  const { RESEND_API_KEY, PORTAL_RESET_FROM, PORTAL_PUBLIC_URL } = process.env;
+  if (!RESEND_API_KEY || !PORTAL_RESET_FROM || !PORTAL_PUBLIC_URL) {
+    return res.status(503).json({ error: 'La recuperación por correo todavía no está habilitada.' });
+  }
+  const email = texto(req.body?.email, 160).toLowerCase();
+  const { rows: [account] } = await pool.query(
+    'SELECT id,email,password_hash FROM public.portal_accounts WHERE email=$1', [email]);
+  if (account) {
+    const expires = Date.now() + 15 * 60_000;
+    const link = new URL('/recuperar', PORTAL_PUBLIC_URL);
+    link.hash = 'restablecer=' + [account.id, expires, resetSignature(account, expires)].join('.');
+    try {
+      const delivery = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ from: PORTAL_RESET_FROM, to: [account.email],
+          subject: 'Restablece tu contraseña de ATLANTY CITY',
+          text: 'Abre este enlace en los próximos 15 minutos: ' + link.href })
+      });
+      if (!delivery.ok) console.error('Entrega de recuperación rechazada:', delivery.status);
+    } catch (error) {
+      console.error('Falló la entrega de recuperación:', error.name);
+    }
+  }
+  res.json({ message: 'Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.' });
+});
+
+router.post('/restablecer', limitar(6, 15 * 60_000), async (req, res) => {
+  const { token, password } = req.body || {};
+  const match = typeof token === 'string' && /^(\d{1,18})\.(\d{13})\.([a-f0-9]{64})$/.exec(token);
+  const invalid = () => res.status(400).json({ error: 'El enlace venció o ya fue usado. Solicita otro.' });
+  if (!match || Number(match[2]) <= Date.now()) return invalid();
+  if (typeof password !== 'string' || password.trim() !== password || password.length < 8 || password.length > 100) {
+    return res.status(400).json({ error: 'Usa entre 8 y 100 caracteres, sin espacios al principio o al final.' });
+  }
+  const [, id, expires, signature] = match;
+  const { rows: [account] } = await pool.query(
+    'SELECT id,email,password_hash FROM public.portal_accounts WHERE id=$1', [id]);
+  if (!account || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(resetSignature(account, Number(expires))))) return invalid();
+  const newHash = await hashPass(password);
+  const changed = await pool.query(
+    'UPDATE public.portal_accounts SET password_hash=$1 WHERE id=$2 AND password_hash=$3 AND email=$4 AND clock_timestamp() < to_timestamp($5::double precision / 1000)',
+    [newHash, id, account.password_hash, account.email, expires]);
+  if (!changed.rowCount) return invalid();
+  res.json({ message: 'Contraseña actualizada. Ya puedes ingresar.' });
+});
+
+router.post('/cupon', requiereSesion, limitar(8, 60_000), async (req, res) => {
+  const code = texto(req.body?.code, 64).toUpperCase();
+  if (!code) return res.status(400).json({ error: 'Ingresa el código del cupón.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(`
+      SELECT p.id,p.payload,c.app_id,c.tier,c.status AS client_status,
+             to_char(now() AT TIME ZONE 'America/Lima','YYYY-MM-DD') AS day
+      FROM public.promotions p CROSS JOIN public.portal_accounts a
+      JOIN public.clients c ON c.id=a.client_id
+      WHERE a.id=$1 AND upper(p.payload->>'code')=$2 AND p.status='Activa'
+        AND (now() AT TIME ZONE 'America/Lima')::date BETWEEN p.start_date AND p.end_date
+        AND p.segment IN ('Todos',c.tier)
+      FOR UPDATE OF p`, [req.accountId, code]);
+    const offer = rows.length === 1 ? rows[0] : null;
+    if (!offer || offer.client_status !== 'Activo') {
+      return res.status(404).json({ error: 'Ese cupón no está disponible para tu cuenta.' });
+    }
+    const claims = Array.isArray(offer.payload.claims) ? offer.payload.claims : [];
+    const cost = Number(offer.payload.unitCost || 0);
+    const spent = claims.reduce((sum, claim) => sum + Number(claim.cost || 0), 0);
+    if (claims.some(claim => String(claim.clientId) === offer.app_id)) {
+      return res.status(409).json({ error: 'Ya activaste este cupón.' });
+    }
+    if ((offer.payload.limit > 0 && claims.length >= offer.payload.limit)
+        || (offer.payload.budget > 0 && Math.round((spent + cost) * 100) > Math.round(offer.payload.budget * 100))) {
+      return res.status(409).json({ error: 'El cupón se agotó.' });
+    }
+    claims.push({ clientId: Number(offer.app_id), date: offer.day, cost });
+    await client.query("UPDATE public.promotions SET payload=jsonb_set(payload,'{claims}',$2::jsonb) WHERE id=$1",
+      [offer.id, JSON.stringify(claims)]);
+    await client.query('COMMIT');
+    res.json({ message: 'Cupón activado. Beneficio: ' + (offer.payload.discount || offer.payload.name) });
+  } finally {
+    await client.query('ROLLBACK').catch(() => {});
+    client.release();
+  }
+});
+
 router.get('/me', requiereSesion, async (req, res) => {
   const p = await perfil(req.accountId);
   p ? res.json(p) : res.status(401).json({ error: 'Cuenta no encontrada.' });
@@ -152,7 +253,7 @@ router.patch('/me', requiereSesion, limitar(8, 60_000), async (req, res) => {
   if (!telefono || telefono.length > 30) {
     return res.status(400).json({ error: 'Escribe un teléfono válido.' });
   }
-  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) {
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(email) || email.length > 160) {
     return res.status(400).json({ error: 'Escribe un correo válido.' });
   }
   if (!actual || actual.length > 100 || (fields.passwordNueva && (nueva.length < 8 || nueva.length > 100))) {
