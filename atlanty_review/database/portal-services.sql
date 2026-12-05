@@ -154,3 +154,10 @@ CREATE TABLE IF NOT EXISTS public.portal_blackjack_hands (
 );
 ALTER TABLE public.portal_blackjack_hands ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.portal_blackjack_hands FROM anon, authenticated;
+
+ALTER TABLE public.portal_accounts ADD COLUMN IF NOT EXISTS chips jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.portal_blackjack_hands ADD COLUMN IF NOT EXISTS chip_value integer
+  CHECK (chip_value IN (1,5,10,25,100));
+UPDATE public.portal_games SET enabled=true WHERE code='poker';
+INSERT INTO public.portal_machines(game_code,code,name) VALUES ('poker','poker-01','Mesa de póker 01')
+ON CONFLICT (game_code,code) DO NOTHING;

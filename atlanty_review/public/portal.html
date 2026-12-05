@@ -118,7 +118,7 @@
     <h2 id="stake-title">Tu apuesta</h2>
     <label for="stake">Cantidad en créditos</label>
     <input id="stake" type="number" inputmode="numeric" min="1" max="1000" step="1" value="50" aria-describedby="stake-help stake-error">
-    <p id="stake-help" class="note">Elige entre 1 y 1.000 créditos sin superar tu saldo. La cantidad se aplica al juego que elijas.</p>
+    <p id="stake-help" class="note">Elige entre 1 y 1.000 créditos sin superar tu saldo. Se aplica a Tragamonedas, Ruleta, Dados y Cara o sello.</p>
     <div class="stake-options" aria-label="Cantidades rápidas">
       <button type="button" class="alt" data-stake="10">10</button>
       <button type="button" class="alt" data-stake="25">25</button>
@@ -158,19 +158,41 @@
       <p id="coin-msg" class="msg" role="status"></p>
       <div class="row centered"><button type="button" data-game="moneda" data-choice="cara">Cara</button><button type="button" data-game="moneda" data-choice="sello">Sello</button></div>
     </div>
+    <section class="panel blackjack-table" aria-labelledby="chips-title">
+      <h2 id="chips-title">Fichas de mesa</h2>
+      <p class="muted">Las fichas se usan en Blackjack y Póker. Puedes volver a canjearlas por créditos de demostración al mismo valor.</p>
+      <p id="chip-balances" role="status">Consultando tus fichas…</p>
+      <div class="access-fields">
+        <div><label for="chip-value">Valor por ficha</label><select id="chip-value"><option>1</option><option>5</option><option>10</option><option>25</option><option>100</option></select></div>
+        <div><label for="chip-count">Cantidad de fichas</label><input id="chip-count" type="number" inputmode="numeric" min="1" max="10000" step="1" value="1"></div>
+      </div>
+      <p id="chip-total"></p>
+      <div class="row"><button id="chip-buy" type="button">Canjear créditos por fichas</button><button id="chip-redeem" type="button" class="alt">Canjear fichas por créditos</button></div>
+      <p id="chip-status" role="status"></p>
+    </section>
     <div class="panel blackjack-table">
       <h2>Blackjack</h2>
-      <p class="muted">Apuesta fichas con tus créditos. Acércate a 21 sin pasarte.</p>
+      <p class="muted">Apuesta las fichas de mesa seleccionadas arriba. Acércate a 21 sin pasarte.</p>
       <div class="blackjack-hands">
         <div><h3>Crupier</h3><div id="bj-dealer" class="blackjack-cards"></div></div>
         <div><h3 id="bj-player-title">Tu mano</h3><div id="bj-player" class="blackjack-cards"></div></div>
       </div>
-      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack natural paga 6:5 de ganancia, redondeada hacia abajo a fichas enteras.</p>
+      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack natural paga 6:5 de ganancia, redondeada hacia abajo a fichas del mismo valor.</p>
       <div class="row">
         <button id="bj-deal" type="button">Apostar y repartir</button>
         <button id="bj-hit" type="button" class="alt hide">Pedir carta</button>
         <button id="bj-stand" type="button" class="alt hide">Plantarse</button>
       </div>
+    </div>
+    <div class="panel blackjack-table">
+      <h2>Póker de cinco cartas</h2>
+      <p class="muted">Gana la mejor mano. Un empate devuelve las fichas. Si ganas, recibes 1,9× la apuesta, redondeada hacia abajo a fichas del mismo valor.</p>
+      <div class="blackjack-hands">
+        <div><h3>Mesa</h3><div id="poker-dealer" class="blackjack-cards"></div></div>
+        <div><h3>Tu mano</h3><div id="poker-player" class="blackjack-cards"></div></div>
+      </div>
+      <p id="poker-status" class="msg" role="status"></p>
+      <button id="poker-deal" type="button">Apostar y repartir</button>
     </div>
   </div>
 
@@ -676,7 +698,7 @@ setAccessMode(location.pathname !== "/registro");
 show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
 if (!recoveryPage) restoreSession();
 
-const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, [data-game][data-choice]")];
+const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, #poker-deal, #chip-buy, #chip-redeem, #chip-count, #chip-value, [data-game][data-choice]")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];
 let busy = false;
 
@@ -714,6 +736,67 @@ function paintCards(id, cards, hidden = false) {
   while (hand.children.length > faces.length) hand.lastElementChild.remove();
 }
 
+const chipValues = [1, 5, 10, 25, 100];
+function chipSelection() {
+  return { valorFicha: Number($("chip-value").value), cantidad: $("chip-count").valueAsNumber };
+}
+function showChipTotal() {
+  const { valorFicha, cantidad } = chipSelection();
+  $("chip-total").textContent = Number.isSafeInteger(cantidad) && cantidad > 0
+    ? "Valor total: " + valorFicha * cantidad + " créditos" : "";
+}
+$("chip-count").oninput = showChipTotal;
+$("chip-value").onchange = showChipTotal;
+showChipTotal();
+
+function showChipBalance(result) {
+  credits = result.creditos;
+  $("bal").textContent = credits;
+  $("chip-balances").textContent = chipValues.map(value =>
+    value + " créditos: " + (result.fichas[value] || 0) + " fichas").join(" · ");
+}
+
+async function exchangeChips(action) {
+  if (busy) return;
+  setPlaying(true);
+  try {
+    const result = await api("/fichas", { action, ...chipSelection() });
+    if (result.ok) showChipBalance(result.data);
+    $("chip-status").textContent = result.ok ? "Canje realizado." : result.error;
+  } finally {
+    setPlaying(false);
+  }
+}
+$("chip-buy").onclick = () => exchangeChips("buy");
+$("chip-redeem").onclick = () => exchangeChips("redeem");
+
+async function playPoker() {
+  if (busy) return;
+  setPlaying(true);
+  $("poker-status").textContent = "Repartiendo…";
+  try {
+    const response = await api("/poker", chipSelection());
+    if (!response.ok) {
+      $("poker-status").textContent = response.error;
+      return;
+    }
+    const hand = response.data;
+    const names = ["Carta alta", "Par", "Doble par", "Trío", "Escalera", "Color", "Full", "Póker", "Escalera de color"];
+    $("poker-dealer").replaceChildren();
+    $("poker-player").replaceChildren();
+    paintCards("poker-dealer", hand.crupier);
+    paintCards("poker-player", hand.jugador);
+    showChipBalance(hand);
+    const outcome = hand.resultado === 0 ? "Empate. Recuperaste tu apuesta."
+      : hand.resultado > 0 ? "Recibiste " + hand.premio / hand.valorFicha + " fichas de " + hand.valorFicha + " créditos."
+      : "Perdiste la apuesta.";
+    $("poker-status").textContent = names[hand.rangoJugador] + " frente a " + names[hand.rangoCrupier] + ". " + outcome;
+  } finally {
+    setPlaying(false);
+  }
+}
+$("poker-deal").onclick = playPoker;
+
 function showBlackjack(result) {
   const pending = result && result.premio === null;
   blackjackHand = pending ? result : null;
@@ -721,20 +804,24 @@ function showBlackjack(result) {
   $("bj-hit").classList.toggle("hide", !pending);
   $("bj-stand").classList.toggle("hide", !pending);
   if (!result) return;
-  credits = result.creditos;
-  $("bal").textContent = credits;
+  showChipBalance(result);
   paintCards("bj-dealer", result.crupier, pending);
   paintCards("bj-player", result.jugador);
   $("bj-player-title").textContent = "Tu mano · " + result.total;
-  if (pending) $("bj-message").textContent = result.apuesta + " fichas en juego. Pide carta o plántate.";
+  const unit = result.valorFicha || 1;
+  const denomination = result.valorFicha ? " fichas de " + unit + " créditos" : " créditos";
+  if (pending) $("bj-message").textContent = (result.apuesta / unit) + denomination + " en juego. Pide carta o plántate.";
   else if (result.premio === result.apuesta) $("bj-message").textContent = "Empate. Recuperaste tu apuesta.";
-  else if (result.premio > 0) $("bj-message").textContent = "Ganaste. Recibiste " + result.premio + " fichas con la apuesta incluida.";
-  else $("bj-message").textContent = "Perdiste " + result.apuesta + " fichas.";
+  else if (result.premio > 0) $("bj-message").textContent = "Ganaste. Recibiste " + (result.premio / unit) + denomination + " con la apuesta incluida.";
+  else $("bj-message").textContent = "Perdiste " + (result.apuesta / unit) + denomination + ".";
 }
 
 async function resumeBlackjack() {
   setPlaying(true);
   try {
+    const balance = await api("/fichas");
+    if (balance.ok) showChipBalance(balance.data);
+    else $("chip-balances").textContent = balance.error;
     const response = await api("/blackjack");
     if (response.ok) showBlackjack(response.data);
     else $("bj-message").textContent = response.error;
@@ -745,11 +832,10 @@ async function resumeBlackjack() {
 
 async function playBlackjack(action) {
   if (busy) return;
-  const apuesta = $("stake").valueAsNumber;
   setPlaying(true);
   $("bj-message").textContent = "Preparando cartas…";
   try {
-    const response = await api("/blackjack", { action, apuesta });
+    const response = await api("/blackjack", { action, ...chipSelection() });
     if (response.ok) showBlackjack(response.data);
     else {
       if (blackjackHand || action === "deal") {
