@@ -138,14 +138,15 @@ router.get('/me', requiereSesion, async (req, res) => {
 
 router.patch('/me', requiereSesion, limitar(8, 60_000), async (req, res) => {
   const fields = req.body || {};
-  const nombre = typeof fields.nombre === 'string' ? fields.nombre.trim() : '';
+  const nombre = typeof fields.nombre === 'string' ? fields.nombre.trim().normalize('NFC') : '';
   const email = typeof fields.email === 'string' ? fields.email.trim().toLowerCase() : '';
   const telefono = typeof fields.telefono === 'string' ? fields.telefono.trim() : '';
   const actual = typeof fields.passwordActual === 'string' ? fields.passwordActual.trim() : '';
   const nueva = typeof fields.passwordNueva === 'string' ? fields.passwordNueva.trim() : '';
 
-  if (!nombre || nombre.length > 120 || !telefono || telefono.length > 30) {
-    return res.status(400).json({ error: 'Escribe un nombre y un teléfono válidos.' });
+  if (!nombreValido(nombre)) return res.status(400).json({ error: "Escribe un nombre válido: usa letras y, si corresponde, espacios, guiones o apóstrofos." });
+  if (!telefono || telefono.length > 30) {
+    return res.status(400).json({ error: 'Escribe un teléfono válido.' });
   }
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) {
     return res.status(400).json({ error: 'Escribe un correo válido.' });
