@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ATLANTY CITY · Sala de juegos</title>
 <meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
-<link rel="stylesheet" href="/assets/css/portal.css?v=servicios">
+<link rel="stylesheet" href="/assets/css/portal.css?v=chat">
 </head>
 <body>
 <header class="site-header">
@@ -249,17 +249,22 @@
   <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h8m-8 4h5"/></svg>
 </button>
   <dialog id="support-panel" class="panel" aria-labelledby="support-title">
-    <div class="support-heading"><h2 id="support-title">Chat de ayuda</h2><button id="support-close" class="alt" type="button" aria-label="Cerrar chat">×</button></div>
-    <label for="support-team">¿Con quién quieres hablar?</label>
+    <header class="support-heading">
+      <span class="support-avatar" aria-hidden="true">AC</span>
+      <div><h2 id="support-title">Estamos para ayudarte</h2><p>ATLANTY CITY</p></div>
+      <button id="support-close" type="button" aria-label="Cerrar chat">×</button>
+    </header>
+    <div class="support-tools">
+    <label for="support-team">Hablar con</label>
     <select id="support-team">
       <option value="atencion">Atención al cliente</option>
       <option value="caja">Caja</option>
       <option value="membresias">Membresías</option>
     </select>
-    <p class="muted">El asistente confirma el envío y el equipo elegido responde aquí.</p>
     <div id="support-shortcuts" class="row">
-      <button type="button" class="alt" data-service="reservation">Reserva</button>
-      <button type="button" class="alt" data-service="drink">Bebidas</button>
+      <button type="button" class="alt" data-service="reservation">Solicitar reserva</button>
+      <button type="button" class="alt" data-service="drink">Pedir bebidas</button>
+    </div>
     </div>
     <form id="service-reservation" class="hide">
       <p class="muted">Atención al cliente confirma la disponibilidad por este chat.</p>
@@ -276,11 +281,13 @@
       <label for="drink-detail">Preferencia (opcional)</label><input id="drink-detail" name="detail" maxlength="150">
       <div class="row"><button type="submit">Enviar pedido</button><button type="button" class="alt" data-service="chat">Volver al chat</button></div>
     </form>
-    <div id="support-messages" class="service-list" aria-live="polite"></div>
+    <div id="support-messages" class="service-list" role="log" aria-label="Conversación" aria-live="polite"></div>
     <form id="support-form">
-      <label for="support-text">Mensaje</label>
-      <textarea id="support-text" rows="3" maxlength="1500" required></textarea>
-      <div class="row"><button type="submit">Enviar mensaje</button><button id="support-refresh" type="button" class="alt">Ver respuestas</button></div>
+      <div class="support-composer">
+        <textarea id="support-text" aria-label="Mensaje" placeholder="Escribe tu mensaje…" rows="2" maxlength="1500" required></textarea>
+        <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"><span aria-hidden="true">➤</span></button>
+      </div>
+      <button id="support-refresh" type="button" class="alt">Actualizar conversación</button>
     </form>
     <p id="support-status" role="status"></p>
   </dialog>
@@ -476,7 +483,12 @@ function renderSupport(rows) {
     return item;
   });
   log.replaceChildren(...items);
-  if (!items.length) log.textContent = "Escribe tu consulta para iniciar la conversación.";
+  if (!items.length) {
+    const welcome = document.createElement("p");
+    welcome.className = "support-empty";
+    welcome.textContent = "¡Hola! Cuéntanos en qué podemos ayudarte.";
+    log.append(welcome);
+  }
   if (followLatest) log.scrollTop = log.scrollHeight;
 }
 
@@ -571,6 +583,12 @@ async function sendSupport(form, team, message, confirmation) {
   }
 }
 
+$("support-text").onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !event.target.readOnly) {
+    event.preventDefault();
+    $("support-form").requestSubmit();
+  }
+};
 $("support-form").onsubmit = event => {
   event.preventDefault();
   sendSupport(event.currentTarget, $("support-team").value, $("support-text").value, "Mensaje enviado.");
