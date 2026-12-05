@@ -56,6 +56,7 @@ function limitar(max, ms) {
   };
 }
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const nombreValido = (nombre) => nombre.length <= 120 && /^(?:\p{L}\p{M}*)+(?:(?: +|['\u2019\u002d])(?:\p{L}\p{M}*)+)*$/u.test(nombre);
 function edad(f) {
   const d = new Date(f), h = new Date();
   if (isNaN(d)) return 0;
@@ -82,11 +83,13 @@ async function perfil(accountId) {
 
 // ---------- registro: crea el cliente en tu tabla clients (aparece en el CRM) ----------
 router.post('/registro', limitar(5, 60_000), async (req, res) => {
-  const nombre = texto(req.body.nombre, 120), email = texto(req.body.email, 160).toLowerCase();
+  const nombre = typeof req.body.nombre === 'string' ? req.body.nombre.trim().normalize('NFC') : '';
+  const email = texto(req.body.email, 160).toLowerCase();
   const tel = texto(req.body.telefono, 30), nac = texto(req.body.nacimiento, 10), pass = texto(req.body.password, 100);
   const tipoDoc = texto(req.body.tipoDoc, 20), doc = texto(req.body.documento, 20).toUpperCase();
 
   if (!nombre || !email || !tel || !nac || !pass || !doc) return res.status(400).json({ error: 'Completa todos los campos.' });
+  if (!nombreValido(nombre)) return res.status(400).json({ error: "Escribe un nombre válido: usa letras y, si corresponde, espacios, guiones o apóstrofos." });
   if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Correo no válido.' });
   if (!TIPOS_DOC.includes(tipoDoc) || !/^[A-Z0-9]{4,20}$/.test(doc)) return res.status(400).json({ error: 'Documento no válido.' });
   if (req.body.acepta !== true) return res.status(400).json({error:'Acepta las condiciones de la demo.'});
