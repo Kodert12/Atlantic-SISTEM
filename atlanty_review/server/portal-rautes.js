@@ -56,7 +56,8 @@ function limitar(max, ms) {
   };
 }
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const nombreValido = (nombre) => nombre.length <= 120 && /^(?:\p{L}\p{M}*)+(?:(?: +|['\u2019\u002d])(?:\p{L}\p{M}*)+)*$/u.test(nombre);
+const errorNombre = "Escribe un nombre válido: usa letras y, si corresponde, espacios, guiones o apóstrofos.";
+const nombreValido = (nombre) => nombre.length <= 120 && !/\p{Default_Ignorable_Code_Point}/u.test(nombre) && /^(?:\p{L}\p{M}*)+(?:(?: +|['\u2019\u002d])(?:\p{L}\p{M}*)+)*$/u.test(nombre);
 function edad(f) {
   const d = new Date(f), h = new Date();
   if (isNaN(d)) return 0;
@@ -89,7 +90,7 @@ router.post('/registro', limitar(5, 60_000), async (req, res) => {
   const tipoDoc = texto(req.body.tipoDoc, 20), doc = texto(req.body.documento, 20).toUpperCase();
 
   if (!nombre || !email || !tel || !nac || !pass || !doc) return res.status(400).json({ error: 'Completa todos los campos.' });
-  if (!nombreValido(nombre)) return res.status(400).json({ error: "Escribe un nombre válido: usa letras y, si corresponde, espacios, guiones o apóstrofos." });
+  if (!nombreValido(nombre)) return res.status(400).json({ error: errorNombre });
   if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Correo no válido.' });
   if (!TIPOS_DOC.includes(tipoDoc) || !/^[A-Z0-9]{4,20}$/.test(doc)) return res.status(400).json({ error: 'Documento no válido.' });
   if (req.body.acepta !== true) return res.status(400).json({error:'Acepta las condiciones de la demo.'});
@@ -138,14 +139,15 @@ router.get('/me', requiereSesion, async (req, res) => {
 
 router.patch('/me', requiereSesion, limitar(8, 60_000), async (req, res) => {
   const fields = req.body || {};
-  const nombre = typeof fields.nombre === 'string' ? fields.nombre.trim() : '';
+  const nombre = typeof fields.nombre === 'string' ? fields.nombre.trim().normalize('NFC') : '';
   const email = typeof fields.email === 'string' ? fields.email.trim().toLowerCase() : '';
   const telefono = typeof fields.telefono === 'string' ? fields.telefono.trim() : '';
   const actual = typeof fields.passwordActual === 'string' ? fields.passwordActual.trim() : '';
   const nueva = typeof fields.passwordNueva === 'string' ? fields.passwordNueva.trim() : '';
 
-  if (!nombre || nombre.length > 120 || !telefono || telefono.length > 30) {
-    return res.status(400).json({ error: 'Escribe un nombre y un teléfono válidos.' });
+  if (!nombreValido(nombre)) return res.status(400).json({ error: errorNombre });
+  if (!telefono || telefono.length > 30) {
+    return res.status(400).json({ error: 'Escribe un teléfono válido.' });
   }
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 160) {
     return res.status(400).json({ error: 'Escribe un correo válido.' });

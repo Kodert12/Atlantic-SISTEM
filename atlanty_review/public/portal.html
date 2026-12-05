@@ -16,7 +16,6 @@
       <a id="guest-login" href="/login">Ingresar</a>
       <a id="guest-register" class="button button-outline" href="/registro">Crear cuenta</a>
       <a id="nav-profile" class="button button-outline hide" href="/mi-cuenta">Mi cuenta</a>
-      <a id="nav-crm" class="button button-outline hide" href="/admin/dashboard">Ir al CRM</a>
     </nav>
   </div>
 </header>
@@ -182,7 +181,7 @@
 
 <script>
 var $ = function(id){return document.getElementById(id)};
-const nombreValido = (nombre) => nombre.length <= 120 && /^(?:\p{L}\p{M}*)+(?:(?: +|['\u2019\u002d])(?:\p{L}\p{M}*)+)*$/u.test(nombre);
+const nombreValido = (nombre) => nombre.length <= 120 && !/\p{Default_Ignorable_Code_Point}/u.test(nombre) && /^(?:\p{L}\p{M}*)+(?:(?: +|['\u2019\u002d])(?:\p{L}\p{M}*)+)*$/u.test(nombre);
 const errorNombre = "Escribe un nombre válido: usa letras y, si corresponde, espacios, guiones o apóstrofos.";
 const campoNombre = $("rn");
 function revisarNombre() {
@@ -209,7 +208,6 @@ function setAccountType(type) {
   $("guest-login").classList.toggle("hide", type === "customer");
   $("guest-register").classList.toggle("hide", type === "customer");
   $("nav-profile").classList.toggle("hide", type !== "customer");
-  $("nav-crm").classList.toggle("hide", type !== "staff");
   $("nav-games").href = type === "customer" ? "/juegos" : "/#catalogo";
   document.querySelectorAll("#welcome a[href='/login'], #welcome a[href='/registro']").forEach(link => {
     link.classList.toggle("hide", type === "customer");
@@ -487,10 +485,7 @@ async function restoreSession() {
       return;
     }
   }
-  try {
-    const result = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5000) });
-    if (result.ok && token === initialToken) setAccountType("staff");
-  } catch (error) { /* La navegación pública está disponible desde el inicio. */ }
+
 }
 
 const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
