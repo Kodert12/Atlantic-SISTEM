@@ -13,8 +13,8 @@
     <a class="brand" href="/" aria-label="ATLANTY CITY, inicio"><span class="brand-mark" aria-hidden="true">A</span><span>ATLANTY CITY</span></a>
     <nav aria-label="Navegación principal">
       <a id="nav-games" class="nav-games" href="/#catalogo">Juegos</a>
-      <a id="guest-login" href="/login" class="hide">Ingresar</a>
-      <a id="guest-register" class="button button-outline hide" href="/registro">Crear cuenta</a>
+      <a id="guest-login" href="/login">Ingresar</a>
+      <a id="guest-register" class="button button-outline" href="/registro">Crear cuenta</a>
       <a id="nav-profile" class="button button-outline hide" href="/mi-cuenta">Mi cuenta</a>
       <a id="nav-crm" class="button button-outline hide" href="/admin/dashboard">Ir al CRM</a>
     </nav>
@@ -206,13 +206,13 @@ function show(section) {
 function setAccountType(type) {
   $("support-launch").classList.toggle("hide", type !== "customer");
   if (type !== "customer") $("support-panel").close();
-  $("guest-login").classList.toggle("hide", type !== "guest");
-  $("guest-register").classList.toggle("hide", type !== "guest");
+  $("guest-login").classList.toggle("hide", type === "customer");
+  $("guest-register").classList.toggle("hide", type === "customer");
   $("nav-profile").classList.toggle("hide", type !== "customer");
   $("nav-crm").classList.toggle("hide", type !== "staff");
   $("nav-games").href = type === "customer" ? "/juegos" : "/#catalogo";
   document.querySelectorAll("#welcome a[href='/login'], #welcome a[href='/registro']").forEach(link => {
-    link.classList.toggle("hide", type !== "guest");
+    link.classList.toggle("hide", type === "customer");
   });
 }
 function setAccessMode(login) {
@@ -477,8 +477,10 @@ $("recharge-form").onsubmit = async event => {
 };
 
 async function restoreSession() {
-  if (token) {
+  const initialToken = token;
+  if (initialToken) {
     const result = await api("/me");
+    if (token !== initialToken) return;
     if (result.ok) {
       if (["/login", "/registro"].includes(location.pathname)) history.replaceState(null, "", "/juegos");
       entrar(result.data);
@@ -486,19 +488,15 @@ async function restoreSession() {
     }
   }
   try {
-    const result = await fetch("/api/me");
-    if (result.ok) {
-      setAccountType("staff");
-      show("welcome");
-      return;
-    }
-  } catch (error) {}
-  const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
-  if (location.pathname === "/mi-cuenta") history.replaceState(null, "", "/login");
-  setAccountType("guest");
-  setAccessMode(location.pathname === "/login");
-  show(accessPage ? "auth" : "welcome");
+    const result = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    if (result.ok && token === initialToken) setAccountType("staff");
+  } catch (error) { /* La navegación pública está disponible desde el inicio. */ }
 }
+
+const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
+if (location.pathname === "/mi-cuenta" && !token) history.replaceState(null, "", "/login");
+setAccessMode(location.pathname !== "/registro");
+show(accessPage ? "auth" : "welcome");
 restoreSession();
 
 const gameButtons = [...document.querySelectorAll("#spin, [data-c]")];
