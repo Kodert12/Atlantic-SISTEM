@@ -3,7 +3,7 @@ const ROUTES = [
   ['dashboard', 'Dashboard'], ['clients', 'Clientes'], ['members', 'Membresías'],
   ['visits', 'Visitas y juegos'], ['finance', 'Caja y finanzas'],
   ['promos', 'Promociones'], ['incidents', 'Incidencias'],
-  ['reports', 'Reportes'], ['settings', 'Configuración'], ['portal-activity', 'Actividad del portal'],
+  ['reports', 'Reportes'], ['settings', 'Configuración'], ['audit', 'Bitácora'], ['portal-activity', 'Actividad del portal'],
   ['portal-balances', 'Saldos del portal'], ['portal-recharges', 'Validación de pagos'], ['portal-support', 'Bandeja de atención']
 ];
 
@@ -25,6 +25,7 @@ const ROUTE_PERMISSION = {
   'portal-balances': 'transactions',
   'portal-recharges': 'transactions',
   'portal-support': null,
+  audit: 'users',
   settings: 'users' // solo administradores
 };
 

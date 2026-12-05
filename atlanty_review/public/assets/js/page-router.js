@@ -11,6 +11,7 @@ const PAGE_RENDERERS = {
   incidents: renderIncidents,
   reports: renderReports,
   settings: renderSettings,
+  audit: renderAudit,
   'portal-activity': renderPortalActivity,
   'portal-balances': renderPortalBalances,
   'portal-recharges': renderPortalRecharges,

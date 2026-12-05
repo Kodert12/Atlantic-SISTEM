@@ -5,6 +5,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const { recordLogin } = require('./audit');
 
 const SECRET = process.env.PORTAL_SECRET;
 if (!SECRET || SECRET.length < 24) throw new Error('Falta PORTAL_SECRET (24+ caracteres) en .env');
@@ -136,7 +137,9 @@ router.post('/login', limitar(10, 60_000), async (req, res) => {
     const a = r.rows[0];
     if (!a || !(await checkPass(texto(req.body.password, 100), a.password_hash)))
       return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
-    res.json({ token: firmar(a.id), ...(await perfil(a.id)) });
+    const profile = await perfil(a.id);
+    await recordLogin(pool, profile?.nombre || 'Cliente', 'cliente', String(a.id));
+    res.json({ token: firmar(a.id), ...profile });
   } catch (e) { console.error('login portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
 

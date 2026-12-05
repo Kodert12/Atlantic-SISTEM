@@ -1,5 +1,7 @@
 'use strict';
 
+const { addEvent } = require('./audit');
+
 const teams = {
   atencion: { role: 'seguridad', reply: 'Tu mensaje llegó a Atención al cliente. El equipo te responderá por aquí.' },
   caja: { role: 'caja', reply: 'Caja revisará tu consulta. Si es por una recarga, indica su referencia sin enviar claves ni datos de tarjeta.' },
@@ -234,8 +236,13 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
       return res.status(400).json({ error: 'Selecciona un estado y un tipo válidos.' });
     }
     const result = await pool.query(`
-      UPDATE public.portal_conversations SET review_status=$3, topic=$4
-      WHERE id=$1 AND team=ANY($2::text[])`, [req.params.id, visibleTeams(req.role), status, topic]);
+      WITH changed AS (
+        UPDATE public.portal_conversations SET review_status=$3, topic=$4
+        WHERE id=$1 AND team=ANY($2::text[]) RETURNING id
+      )
+      INSERT INTO public.crm_audit(actor,role,action,resource,record_id,fields)
+      SELECT $5,$6,'revisar','atencion',id::text,ARRAY['estado','tipo'] FROM changed
+      `, [req.params.id, visibleTeams(req.role), status, topic, req.user, req.role]);
     if (!result.rowCount) return res.sendStatus(404);
     res.json({ status, topic });
   });
@@ -248,10 +255,13 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
       WITH thread AS (
         UPDATE public.portal_conversations SET updated_at = now()
         WHERE id = $1 AND team = ANY($2::text[]) RETURNING id
+      ), sent AS (
+        INSERT INTO public.portal_messages(conversation_id, sender, body)
+        SELECT id, 'equipo', $3 FROM thread RETURNING conversation_id
       )
-      INSERT INTO public.portal_messages(conversation_id, sender, body)
-      SELECT id, 'equipo', $3 FROM thread
-    `, [req.params.id, visibleTeams(req.role), body]);
+      INSERT INTO public.crm_audit(actor,role,action,resource,record_id)
+      SELECT $4,$5,'responder','atencion',conversation_id::text FROM sent
+    `, [req.params.id, visibleTeams(req.role), body, req.user, req.role]);
     if (!result.rowCount) return res.sendStatus(404);
     return res.status(201).json({ status: 'enviado' });
   });
@@ -329,6 +339,8 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
           [result.account_id, result.credited_credits]);
       }
       const bonus = status === 'aprobada' && result.welcome_code ? await grantWelcomeBonus(client, result) : 0;
+      await addEvent(client, { actor:req.user, role:req.role, action:status === 'aprobada' ? 'aprobar' : 'rechazar',
+        resource:'recargas', recordId:String(result.id) });
       await client.query('COMMIT');
       return res.json({ status, credited_credits: result.credited_credits, welcome_bonus_credits: bonus });
     } catch (error) {

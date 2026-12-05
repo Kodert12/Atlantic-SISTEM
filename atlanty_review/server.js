@@ -8,6 +8,7 @@ const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
+const { recordLogin } = require('./server/audit');
 
 const app = express();
 const port = Number(process.env.PORT) || 10000;
@@ -81,8 +82,33 @@ async function ensureSchema() {
         role text NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now()
       );
     `);
+    await pool.query(`SELECT pg_advisory_xact_lock(72159, 3);
+      ${readFileSync(path.join(__dirname, 'database', 'crm-audit.sql'), 'utf8')}`);
+    return true;
   } catch (error) {
-    console.error('No se pudo preparar autenticación:', error.message);
+    console.error('No se pudo preparar autenticación o auditoría:', error.message);
+    return false;
+  }
+}
+
+const auditReady = ensureSchema();
+async function setAuditActor(db, req) {
+  if (!await auditReady) throw new Error('La bitácora no está disponible.');
+  await db.query("SELECT set_config('atlanty.audit_actor',$1,true),set_config('atlanty.audit_role',$2,true)",
+    [req.user,req.role]);
+}
+async function writeStaffAccount(req, sql, params) {
+  if (!await auditReady) throw new Error('La bitácora no está disponible.');
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    await setAuditActor(db,req);
+    const result = await db.query(sql,params);
+    await db.query('COMMIT');
+    return result;
+  } finally {
+    await db.query('ROLLBACK').catch(() => {});
+    db.release();
   }
 }
 
@@ -191,7 +217,8 @@ async function authenticateStaff(rawUsername, password) {
   return role ? { user: name, role, permissions: ROLES[role] } : null;
 }
 
-function respondWithStaffSession(res, staff) {
+async function respondWithStaffSession(res, staff) {
+  if (await auditReady) await recordLogin(pool, staff.user, staff.role);
   res.cookie(cookieName, signSession(staff.user, staff.role), {
     httpOnly: true, secure: isProduction, sameSite: 'strict', path: '/', maxAge: 12 * 60 * 60 * 1000
   });
@@ -320,9 +347,11 @@ app.put('/api/state', requireAuth, async (req, res) => {
   const editable = COLLECTIONS.filter(k => req.permissions[k] === 'rw');
   if (!editable.length) return res.status(403).json({ error: 'No tienes permiso para guardar cambios.' });
   if (editable.some(k => state[k] !== undefined && !Array.isArray(state[k]))) return res.status(400).json({ error: 'Formato de datos inválido.' });
+  if (!await auditReady) return res.status(503).json({ error: 'La bitácora no está disponible.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await setAuditActor(client,req);
     for (const key of editable) if (Array.isArray(state[key])) await writeCollection(client,key,state[key],req.role === 'admin');
     await client.query('COMMIT');
     res.json({ saved: true, storage: 'tables', updatedAt: new Date().toISOString() });
@@ -335,6 +364,19 @@ app.put('/api/state', requireAuth, async (req, res) => {
 });
 
 /* ---------- Administración de usuarios (solo módulo 'users') ---------- */
+app.get('/api/audit', requireAuth, requireModule('users'), async (req, res) => {
+  if (!await auditReady) return res.status(503).json({ error: 'La bitácora no está disponible.' });
+  const before = typeof req.query.before === 'string' && /^\d{1,18}$/.test(req.query.before) ? req.query.before : null;
+  const kind = ['cliente','personal'].includes(req.query.kind) ? req.query.kind : null;
+  const { rows } = await pool.query(`
+    SELECT id,occurred_at,actor,role,action,resource,record_id,fields
+    FROM public.crm_audit
+    WHERE ($1::bigint IS NULL OR id<$1)
+      AND ($2::text IS NULL OR ($2='cliente' AND role='cliente') OR ($2='personal' AND role<>'cliente'))
+    ORDER BY id DESC LIMIT 51`, [before,kind]);
+  res.set('Cache-Control','no-store').json({ events: rows.slice(0,50), next: rows.length > 50 ? rows[49].id : null });
+});
+
 app.get('/api/roles', requireAuth, requireModule('users'), (_req, res) => res.json(ROLES));
 
 app.get('/api/users', requireAuth, requireModule('users'), async (_req, res) => {
@@ -359,7 +401,7 @@ app.post('/api/users', requireAuth, requireModule('users', 'rw'), async (req, re
     return res.status(409).json({ error: 'Ese nombre está reservado.' });
   }
   try {
-    await pool.query('INSERT INTO public.atlanty_users (username, password_hash, role) VALUES ($1, $2, $3)',
+    await writeStaffAccount(req, 'INSERT INTO public.atlanty_users (username, password_hash, role) VALUES ($1, $2, $3)',
       [username, hashPassword(password), role]);
     res.status(201).json({ created: true });
   } catch (error) {
@@ -379,7 +421,7 @@ app.patch('/api/users/:id', requireAuth, requireModule('users', 'rw'), async (re
     return res.status(400).json({ error: 'La clave debe tener al menos 8 caracteres.' });
   }
   try {
-    const { rowCount } = await pool.query(
+    const { rowCount } = await writeStaffAccount(req,
       `UPDATE public.atlanty_users SET
          role = COALESCE($2, role),
          active = COALESCE($3, active),
@@ -420,7 +462,7 @@ async function preparePortal() {
 const portalReady = preparePortal();
 
 const portalServicesReady = (async () => {
-  if (!await portalReady) return false;
+  if (!await portalReady || !await auditReady) return false;
   try {
     const migration = readFileSync(path.join(__dirname, 'database', 'portal-services.sql'), 'utf8');
     await pool.query(`SELECT pg_advisory_xact_lock(72159, 2); ${migration}`);
@@ -484,7 +526,6 @@ app.use((err, _req, res, _next) => {
 
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`Atlanty escuchando en el puerto ${port}`);
-  ensureSchema();
 });
 async function shutdown() { server.close(async () => { if (pool) await pool.end(); process.exit(0); }); }
 process.on('SIGTERM', shutdown);
