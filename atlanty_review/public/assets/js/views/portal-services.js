@@ -107,8 +107,8 @@ async function renderPortalRecharges(view) {
   try {
     const rows = await fetchPortalCRM('recharges');
     if (!panel.isConnected) return;
-    panel.innerHTML = table(['Cliente', 'Importe', 'Referencia', 'Estado', 'Fecha', 'Revisión'],
-      rows.map(row => `<tr><td>${esc(row.client)}</td><td>${money(row.amount_cents / 100)}</td><td>${esc(row.reference)}</td>
+    panel.innerHTML = table(['Cliente', 'Importe', 'Método', 'Referencia', 'Estado', 'Fecha', 'Revisión'],
+      rows.map(row => `<tr><td>${esc(row.client)}</td><td>${money(row.amount_cents / 100)}</td><td>${esc(({ yape: "Yape", visa: "Visa", mastercard: "Mastercard" })[row.payment_method] || "Sin registrar")}</td><td>${esc(row.reference)}</td>
         <td>${esc(row.status)}</td><td>${esc(portalDate(row.created_at))}</td><td>${row.status === 'pendiente' && canEditRoute('portal-recharges')
       ? `<button class="light" data-review="aprobada" data-id="${esc(row.id)}">Aprobar</button>
          <button class="light" data-review="rechazada" data-id="${esc(row.id)}">Rechazar</button>` : '—'}</td></tr>`));

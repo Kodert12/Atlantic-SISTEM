@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ATLANTY CITY · Sala de juegos</title>
 <meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
-<link rel="stylesheet" href="/assets/css/portal.css?v=mesas">
+<link rel="stylesheet" href="/assets/css/portal.css?v=cuenta">
 </head>
 <body>
 <header class="site-header">
@@ -220,6 +220,12 @@
   </section>
 </section>
 
+<section id="account-loading" class="panel profile hide" aria-live="polite">
+  <h1>Mi cuenta</h1>
+  <p id="account-loading-status" class="muted">Cargando tu cuenta…</p>
+  <button id="account-retry" type="button" class="alt hide">Volver a intentar</button>
+</section>
+
 <section id="profile" class="panel profile hide" aria-labelledby="profile-title">
   <h1 id="profile-title">Mi cuenta</h1>
   <p class="muted">Actualiza tus datos de contacto o cambia tu contraseña.</p>
@@ -247,10 +253,13 @@
   </section>
   <section class="account-service" aria-labelledby="recharges-title">
     <h2 id="recharges-title">Recargas en soles</h2>
-    <p class="muted">Si ya realizaste un pago, registra la referencia para que Caja lo verifique. Límite diario de solicitudes de S/ 500.</p>
+    <p class="muted">Si ya realizaste un pago, indica el método y la referencia para que Caja lo verifique. Límite diario de solicitudes de S/ 500.</p>
     <form id="recharge-form" class="access-fields">
       <div><label for="recharge-amount">Importe (S/)</label><input id="recharge-amount" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" required></div>
-      <div><label for="recharge-reference">Referencia de pago</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
+      <div><label for="recharge-method">Método de pago</label><select id="recharge-method" required>
+        <option value="">Selecciona un método</option><option value="yape">Yape</option><option value="visa">Visa</option><option value="mastercard">Mastercard</option>
+      </select></div>
+      <div><label for="recharge-reference">Referencia o código de operación</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
       <div class="wide row"><button type="submit">Enviar a Caja</button><button id="recharge-refresh" type="button" class="alt">Actualizar estado</button></div>
     </form>
     <p id="recharge-status" role="status"></p>
@@ -323,7 +332,7 @@ var token = null, credits = 1000;
 try{ token = sessionStorage.getItem("tk"); }catch(e){}
 
 function show(section) {
-  for (const id of ["welcome", "auth", "lobby", "profile", "recovery"]) {
+  for (const id of ["welcome", "auth", "lobby", "profile", "recovery", "account-loading"]) {
     $(id).classList.toggle("hide", id !== section);
   }
   document.querySelectorAll(".site-header nav a").forEach(link => {
@@ -383,6 +392,9 @@ function entrar(d){
   credits = d.creditos;
   $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
   $("bal").textContent = credits;
+  showCustomerPage();
+}
+function showCustomerPage() {
   if (location.pathname === "/mi-cuenta") {
     show("profile");
     loadRecharges();
@@ -391,6 +403,23 @@ function entrar(d){
     resumeBlackjack();
   }
 }
+
+document.querySelectorAll('#nav-profile, #nav-games, #profile a[href="/juegos"]').forEach(link => {
+  link.addEventListener("click", event => {
+    if (!token || $("nav-profile").classList.contains("hide") || !["/mi-cuenta", "/juegos"].includes(link.pathname)
+        || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.pathname === link.pathname) return;
+    history.pushState(null, "", link.pathname);
+    showCustomerPage();
+    window.scrollTo(0, 0);
+  });
+});
+window.addEventListener("popstate", () => {
+  if (token && !$("nav-profile").classList.contains("hide") && ["/mi-cuenta", "/juegos"].includes(location.pathname)) showCustomerPage();
+  else location.reload();
+});
+
 function salirLocal() {
   token = null;
   try { sessionStorage.removeItem("tk"); } catch (error) {}
@@ -471,6 +500,7 @@ $("profile-form").onsubmit = async function(event) {
   }
 };
 
+const paymentMethods = { yape: "Yape", visa: "Visa", mastercard: "Mastercard" };
 const soles = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
 const supportSenders = { cliente: "Tú", equipo: "Equipo", asistente: "Asistente" };
 
@@ -642,7 +672,7 @@ async function loadRecharges() {
   }
   const items = result.data.map(row => {
     const item = document.createElement("li");
-    item.textContent = `${soles.format(row.amount_cents / 100)} · ${row.reference} · ${row.status}`;
+    item.textContent = `${soles.format(row.amount_cents / 100)} · ${paymentMethods[row.payment_method] || "Método sin registrar"} · ${row.reference} · ${row.status}`;
     return item;
   });
   if (!items.length) {
@@ -662,6 +692,7 @@ $("recharge-form").onsubmit = async event => {
   try {
     const result = await api("/recharges", {
       amount_cents: Math.round($("recharge-amount").valueAsNumber * 100),
+      payment_method: $("recharge-method").value,
       reference: $("recharge-reference").value
     });
     $("recharge-status").textContent = result.ok ? "Solicitud enviada para revisión." : result.error;
@@ -682,9 +713,17 @@ async function restoreSession() {
       entrar(result.data);
       return;
     }
+    if (location.pathname === "/mi-cuenta") {
+      $("account-loading-status").textContent = result.error;
+      $("account-retry").classList.remove("hide");
+    }
   }
-
 }
+$("account-retry").onclick = async () => {
+  $("account-retry").classList.add("hide");
+  $("account-loading-status").textContent = "Cargando tu cuenta…";
+  await restoreSession();
+};
 
 const recoveryPage = location.pathname === "/recuperar";
 const resetToken = new URLSearchParams(location.hash.slice(1)).get("restablecer");
@@ -727,7 +766,7 @@ bindPortalForm("coupon-form", "/cupon", () => ({ code: $("coupon-code").value })
 const accessPage = ["/login", "/registro", "/mi-cuenta"].includes(location.pathname);
 if (location.pathname === "/mi-cuenta" && !token) history.replaceState(null, "", "/login");
 setAccessMode(location.pathname !== "/registro");
-show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
+show(recoveryPage ? "recovery" : location.pathname === "/mi-cuenta" && token ? "account-loading" : accessPage ? "auth" : "welcome");
 if (!recoveryPage) restoreSession();
 
 const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, #poker-deal, #chip-buy, #chip-redeem, #chip-count, #chip-value, #bj-count, #poker-count, [data-game][data-choice]")];
@@ -899,6 +938,7 @@ function showBlackjack(result) {
 }
 
 async function resumeBlackjack() {
+  if (busy) return;
   setPlaying(true);
   try {
     const balance = await api("/fichas");

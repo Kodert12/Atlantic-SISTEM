@@ -175,3 +175,6 @@ ALTER TABLE public.portal_conversations ADD COLUMN IF NOT EXISTS review_status t
   CHECK (review_status IN ('pendiente','en_revision','resuelto'));
 ALTER TABLE public.portal_conversations ADD COLUMN IF NOT EXISTS topic text
   CHECK (topic IN ('consulta','reclamo','reserva','pedido'));
+
+ALTER TABLE public.portal_recharges ADD COLUMN IF NOT EXISTS payment_method text
+  CHECK (payment_method IN ('yape','visa','mastercard'));

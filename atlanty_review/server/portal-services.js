@@ -53,7 +53,7 @@ function portalServices(router, pool, customer, limit) {
 
   router.get('/recharges', customer, async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT id, amount_cents, reference, status, created_at
+      SELECT id, amount_cents, reference, payment_method, status, created_at
       FROM public.portal_recharges WHERE account_id = $1 ORDER BY id DESC LIMIT 50
     `, [req.accountId]);
     res.json(rows);
@@ -61,6 +61,10 @@ function portalServices(router, pool, customer, limit) {
 
   router.post('/recharges', customer, limit(8, 60000), async (req, res) => {
     const amount = req.body?.amount_cents;
+    const method = req.body?.payment_method;
+    if (!['yape','visa','mastercard'].includes(method)) {
+      return res.status(400).json({ error: 'Selecciona Yape, Visa o Mastercard.' });
+    }
     const reference = messageBody(req.body?.reference).toUpperCase();
     if (!Number.isInteger(amount) || amount < 1 || amount > LIMIT_CENTS || !/^[A-Z0-9-]{4,64}$/.test(reference)) {
       return res.status(400).json({ error: 'Indica un importe entre S/ 0,01 y S/ 500 y una referencia de pago válida.' });
@@ -77,8 +81,8 @@ function portalServices(router, pool, customer, limit) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Alcanzaste el límite diario de recargas de S/ 500.' });
       }
-      await client.query('INSERT INTO public.portal_recharges(account_id, amount_cents, reference) VALUES ($1, $2, $3)',
-        [req.accountId, amount, reference]);
+      await client.query('INSERT INTO public.portal_recharges(account_id, amount_cents, reference, payment_method) VALUES ($1, $2, $3, $4)',
+        [req.accountId, amount, reference, method]);
       await client.query('COMMIT');
       return res.status(201).json({ status: 'pendiente' });
     } catch (error) {
@@ -237,7 +241,7 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
 
   app.get('/api/crm/portal/recharges', requireAuth, requireModule('transactions'), enabled, async (_req, res) => {
     const { rows } = await pool.query(`
-      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.status, r.created_at
+      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.payment_method, r.status, r.created_at
       FROM public.portal_recharges r JOIN public.portal_accounts a ON a.id = r.account_id
       JOIN public.clients c ON c.id = a.client_id
       ORDER BY (r.status = 'pendiente') DESC, r.id DESC LIMIT 150
