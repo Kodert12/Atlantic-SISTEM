@@ -1,5 +1,11 @@
 {
   "dependencies": {
     "@supabase/server": "^1.10.0"
-  }
+  },
+  "scripts": {
+    "start": "npm --prefix atlanty_review start"
+  },
+  "workspaces": [
+    "atlanty_review"
+  ]
 }
