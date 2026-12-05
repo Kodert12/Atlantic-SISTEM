@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ATLANTY CITY · Sala de juegos</title>
 <meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
-<link rel="stylesheet" href="/assets/css/portal.css?v=chat">
+<link rel="stylesheet" href="/assets/css/portal.css?v=mesas">
 </head>
 <body>
 <header class="site-header">
@@ -172,7 +172,14 @@
     </section>
     <div class="panel blackjack-table">
       <h2>Blackjack</h2>
-      <p class="muted">Apuesta las fichas de mesa seleccionadas arriba. Acércate a 21 sin pasarte.</p>
+      <p class="muted">Elige las fichas de tu apuesta. Acércate a 21 sin pasarte.</p>
+      <fieldset class="table-stake" id="bj-stake">
+        <legend>Elige tus fichas</legend>
+        <div class="table-chips" id="bj-chips"></div>
+        <label for="bj-count">Cantidad</label>
+        <input id="bj-count" type="number" min="1" max="1000" step="1" value="1" inputmode="numeric">
+        <p id="bj-total" role="status"></p>
+      </fieldset>
       <div class="blackjack-hands">
         <div><h3>Crupier</h3><div id="bj-dealer" class="blackjack-cards"></div></div>
         <div><h3 id="bj-player-title">Tu mano</h3><div id="bj-player" class="blackjack-cards"></div></div>
@@ -187,6 +194,13 @@
     <div class="panel blackjack-table">
       <h2>Póker de cinco cartas</h2>
       <p class="muted">Gana la mejor mano. Un empate devuelve las fichas. Si ganas, recibes 1,9× la apuesta, redondeada hacia abajo a fichas del mismo valor.</p>
+      <fieldset class="table-stake" id="poker-stake">
+        <legend>Elige tus fichas</legend>
+        <div class="table-chips" id="poker-chips"></div>
+        <label for="poker-count">Cantidad</label>
+        <input id="poker-count" type="number" min="1" max="1000" step="1" value="1" inputmode="numeric">
+        <p id="poker-total" role="status"></p>
+      </fieldset>
       <div class="blackjack-hands">
         <div><h3>Mesa</h3><div id="poker-dealer" class="blackjack-cards"></div></div>
         <div><h3>Tu mano</h3><div id="poker-player" class="blackjack-cards"></div></div>
@@ -716,7 +730,7 @@ setAccessMode(location.pathname !== "/registro");
 show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
 if (!recoveryPage) restoreSession();
 
-const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, #poker-deal, #chip-buy, #chip-redeem, #chip-count, #chip-value, [data-game][data-choice]")];
+const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, #poker-deal, #chip-buy, #chip-redeem, #chip-count, #chip-value, #bj-count, #poker-count, [data-game][data-choice]")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];
 let busy = false;
 
@@ -733,6 +747,7 @@ function setPlaying(playing) {
   [ $("stake"), $("salir"), ...gameButtons, ...stakeButtons ].forEach(control => {
     control.disabled = playing;
   });
+  if (!playing) updateTableChips();
 }
 
 let blackjackHand = null;
@@ -755,7 +770,10 @@ function paintCards(id, cards, hidden = false) {
 }
 
 const chipValues = [1, 5, 10, 25, 100];
-function chipSelection() {
+let availableChips = {};
+const tableDenomination = { bj: 1, poker: 1 };
+function chipSelection(table) {
+  if (table) return { valorFicha: tableDenomination[table], cantidad: $(table + "-count").valueAsNumber };
   return { valorFicha: Number($("chip-value").value), cantidad: $("chip-count").valueAsNumber };
 }
 function showChipTotal() {
@@ -767,7 +785,52 @@ $("chip-count").oninput = showChipTotal;
 $("chip-value").onchange = showChipTotal;
 showChipTotal();
 
+function showTableStake(table) {
+  const { valorFicha, cantidad } = chipSelection(table);
+  const available = availableChips[valorFicha] || 0;
+  const input = $(table + "-count");
+  input.max = Math.max(1, Math.min(available, Math.floor(1000 / valorFicha)));
+  const valid = Number.isSafeInteger(cantidad) && cantidad >= 1 && cantidad <= available && cantidad * valorFicha <= 1000;
+  $(table + "-total").textContent = valid ? "Apuesta total: " + valorFicha * cantidad + " créditos"
+    : available === 0 ? "Canjea créditos para conseguir fichas de este valor." : "Elige una cantidad disponible, hasta 1.000 créditos.";
+  if (!busy) $(table + "-deal").disabled = !valid;
+  return valid;
+}
+for (const table of ["bj", "poker"]) {
+  const picker = $(table + "-chips");
+  for (const value of chipValues) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "table-chip";
+    button.dataset.value = value;
+    button.innerHTML = "<b>" + value + "</b><small>×0</small>";
+    button.onclick = () => {
+      if (busy) return;
+      tableDenomination[table] = value;
+      updateTableChips();
+    };
+    picker.append(button);
+  }
+  $(table + "-count").oninput = () => showTableStake(table);
+}
+
+function updateTableChips() {
+  for (const table of ["bj", "poker"]) {
+    for (const button of $(table + "-chips").children) {
+      const value = Number(button.dataset.value);
+      const count = availableChips[value] || 0;
+      button.setAttribute("aria-pressed", String(tableDenomination[table] === value));
+      button.setAttribute("aria-label", value + " créditos por ficha, " + count + " disponibles");
+      button.querySelector("small").textContent = "×" + count;
+    }
+    showTableStake(table);
+  }
+}
+updateTableChips();
+
 function showChipBalance(result) {
+  availableChips = result.fichas;
+  updateTableChips();
   credits = result.creditos;
   $("bal").textContent = credits;
   $("chip-balances").textContent = chipValues.map(value =>
@@ -789,11 +852,11 @@ $("chip-buy").onclick = () => exchangeChips("buy");
 $("chip-redeem").onclick = () => exchangeChips("redeem");
 
 async function playPoker() {
-  if (busy) return;
+  if (busy || !showTableStake("poker")) return;
   setPlaying(true);
   $("poker-status").textContent = "Repartiendo…";
   try {
-    const response = await api("/poker", chipSelection());
+    const response = await api("/poker", chipSelection("poker"));
     if (!response.ok) {
       $("poker-status").textContent = response.error;
       return;
@@ -819,6 +882,7 @@ function showBlackjack(result) {
   const pending = result && result.premio === null;
   blackjackHand = pending ? result : null;
   $("bj-deal").classList.toggle("hide", Boolean(pending));
+  $("bj-stake").classList.toggle("hide", Boolean(pending));
   $("bj-hit").classList.toggle("hide", !pending);
   $("bj-stand").classList.toggle("hide", !pending);
   if (!result) return;
@@ -849,11 +913,11 @@ async function resumeBlackjack() {
 }
 
 async function playBlackjack(action) {
-  if (busy) return;
+  if (busy || (action === "deal" && !showTableStake("bj"))) return;
   setPlaying(true);
   $("bj-message").textContent = "Preparando cartas…";
   try {
-    const response = await api("/blackjack", { action, ...chipSelection() });
+    const response = await api("/blackjack", { action, ...chipSelection("bj") });
     if (response.ok) showBlackjack(response.data);
     else {
       if (blackjackHand || action === "deal") {

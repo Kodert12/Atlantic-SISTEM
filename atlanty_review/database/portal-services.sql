@@ -161,3 +161,17 @@ ALTER TABLE public.portal_blackjack_hands ADD COLUMN IF NOT EXISTS chip_value in
 UPDATE public.portal_games SET enabled=true WHERE code='poker';
 INSERT INTO public.portal_machines(game_code,code,name) VALUES ('poker','poker-01','Mesa de póker 01')
 ON CONFLICT (game_code,code) DO NOTHING;
+
+ALTER TABLE public.clients ALTER COLUMN tier DROP DEFAULT;
+-- Retira la categoría asignada por defecto al registrar cuentas del portal.
+UPDATE public.clients c SET tier=NULL, payload=jsonb_set(coalesce(payload,'{}'::jsonb),'{tier}','null'::jsonb)
+WHERE c.tier='Silver' AND c.app_id LIKE '-%'
+  AND c.membership_start IS NULL AND c.membership_end IS NULL
+  AND c.membership_status IS NULL AND c.membership_price IS NULL
+  AND c.payment_status IS NULL AND c.membership_reference IS NULL
+  AND EXISTS (SELECT FROM public.portal_accounts a WHERE a.client_id=c.id);
+
+ALTER TABLE public.portal_conversations ADD COLUMN IF NOT EXISTS review_status text NOT NULL DEFAULT 'pendiente'
+  CHECK (review_status IN ('pendiente','en_revision','resuelto'));
+ALTER TABLE public.portal_conversations ADD COLUMN IF NOT EXISTS topic text
+  CHECK (topic IN ('consulta','reclamo','reserva','pedido'));

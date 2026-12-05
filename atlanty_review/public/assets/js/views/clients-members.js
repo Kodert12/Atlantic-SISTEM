@@ -10,8 +10,8 @@ function renderClientsMembers(v) {
   const isMember=page==='members';
   const showBalance = Boolean(atlantySession.permissions.transactions);
   const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
-  const hero=isMember?`<div class="member-hero"><div><div class="eyebrow" style="color:#9dc1ff">ATLANTY CITY</div><h2>Membresías premium y fidelización</h2><p>Planes, tarifas, pagos, beneficios y vencimientos centralizados en una sola pantalla.</p></div><div class="hero-mark" style="font-size:45px;color:#ffd668">♛</div></div><div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div><div class="notice">Precios y beneficios configurados solo para esta demostración: no corresponden a tarifas oficiales de ATLANTY CITY. Los registros heredados pueden requerir completar fechas y comprobantes.</div>`:'';
-  v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes',isMember?'Precio, vigencia, pago y categoría de cada afiliación.':'Datos de identidad, contacto, residencia y preferencias de atención.',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
+  const hero=isMember?`<div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div>`:'';
+  v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes','',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
     tierFilter===x?'selected':''
   }
   >${
@@ -24,22 +24,22 @@ function renderClientsMembers(v) {
     esc(c.doc)
   }
   </div></td><td><span class="tag ${c.tier==='Gold'?'warn':''}">${
-    esc(c.tier||'Sin plan')
+    esc(c.tier||'Sin membresía')
   }
   </span></td><td><b>${
-    money(memberPrice(c))
+    c.tier ? money(memberPrice(c)) : '—'
   }
-  </b><div class="sub">Tarifa </div></td><td>${
+  </b></td><td>${
     c.membershipStart?displayDate(c.membershipStart):'Por definir'
   }
   <div class="sub">Hasta: ${
     c.membershipEnd?displayDate(c.membershipEnd):'No configurado'
   }
   </div></td><td><span class="tag ${c.paymentStatus==='Pagado'?'':'warn'}">${
-    esc(c.paymentStatus||'Por verificar')
+    esc(c.tier ? c.paymentStatus || 'Por verificar' : '—')
   }
   </span><div class="sub">${
-    esc(c.membershipPayment||'Sin registrar')
+    esc(c.tier ? c.membershipPayment || 'Sin registrar' : '')
   }
   </div></td><td><span class="tag ${memberStatus(c)==='Activa'?'':'warn'}">${
     esc(memberStatus(c))
@@ -66,10 +66,10 @@ function renderClientsMembers(v) {
     esc(c.district||'Por completar')
   }
   </td><td><span class="tag">${
-    esc(c.tier||'Silver')
+    esc(c.tier||'Sin membresía')
   }
   </span><div class="sub">${
-    money(memberPrice(c))
+    c.tier ? money(memberPrice(c)) : '—'
   }
   </div></td>${showBalance?`<td>${c.portalBalance?`<b>${money(c.portalBalance.soles)}</b><div class="sub">${Number(c.portalBalance.credits)} créditos demo</div>`:'—'}</td>`:''}<td><span class="tag ${c.status==='Activo'?'':'bad'}">${
     esc(c.status||'Activo')

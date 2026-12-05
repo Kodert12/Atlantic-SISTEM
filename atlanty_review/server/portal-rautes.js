@@ -109,10 +109,10 @@ router.post('/registro', limitar(5, 60_000), async (req, res) => {
   try {
     await db.query('begin');
     const appId = String(-crypto.randomInt(1, 2**47));
-    const payload = JSON.stringify({id:Number(appId),name:nombre,firstName:nombres,lastName:apellidos,address,district,gender,doc,email,phone:tel,docType:tipoDoc,birthDate:nac,tier:'Silver',status:'Activo',visits:0});
+    const payload = JSON.stringify({id:Number(appId),name:nombre,firstName:nombres,lastName:apellidos,address,district,gender,doc,email,phone:tel,docType:tipoDoc,birthDate:nac,tier:null,status:'Activo',visits:0});
     const cl = await db.query(
       `insert into public.clients (name, doc, doc_type, email, phone, birth_date, tier, status, app_id, payload, address, district, gender)
-       values ($1,$2,$3,$4,$5,$6,'Silver','Activo',$7,$8::jsonb,$9,$10,$11) returning id`, [nombre, doc, tipoDoc, email, tel, nac, appId, payload, address, district, gender]);
+       values ($1,$2,$3,$4,$5,$6,NULL,'Activo',$7,$8::jsonb,$9,$10,$11) returning id`, [nombre, doc, tipoDoc, email, tel, nac, appId, payload, address, district, gender]);
     const ac = await db.query(
       `insert into public.portal_accounts (client_id, email, password_hash) values ($1,$2,$3) returning id`,
       [cl.rows[0].id, email, await hashPass(pass)]);

@@ -379,3 +379,27 @@ input { width: 100%; }
 
 .lobby-services { margin-block: 20px; }
 .coin-face { border-radius: 50%; color: #ffdf91; font-size: 1.1rem; }
+
+.table-stake { border: 0; padding: 0; margin: 16px 0; }
+.table-stake legend { font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+.table-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.table-chip {
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  display: grid;
+  align-content: center;
+  border-radius: 50%;
+  border: 3px dashed #fff8;
+  background: #434f68;
+  color: #fff;
+  line-height: 1.1;
+}
+.table-chip[data-value="5"] { background: #9b333e; }
+.table-chip[data-value="10"] { background: #215995; }
+.table-chip[data-value="25"] { background: #196450; }
+.table-chip[data-value="100"] { background: #563879; }
+.table-chip[aria-pressed="true"] { outline: 2px solid #ffd896; outline-offset: 2px; }
+.table-chip small { font-size: .7rem; }
+.table-stake input { width: min(120px,100%); }
+.table-stake p { margin: 8px 0 0; }

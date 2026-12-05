@@ -918,3 +918,26 @@ tbody tr:hover { background: #fafcff; }
    defina display (por eso lleva !important).
    ========================================================== */
 [hidden] { display: none !important; }
+.crm-inbox { display: grid; grid-template-columns: minmax(220px, 31%) minmax(0, 1fr); padding: 0; overflow: hidden; }
+.crm-inbox-sidebar { padding: 16px; background: #f6f8fc; border-right: 1px solid #dce5f2; }
+.crm-inbox-sidebar input, .crm-inbox-sidebar select { width: 100%; margin-bottom: 10px; }
+#inbox-threads { display: grid; gap: 6px; margin-top: 12px; max-height: 54vh; overflow: auto; }
+.crm-thread-button { text-align: left; padding: 10px 12px; background: white; color: #192b43; border: 1px solid #dce5f2; border-radius: 12px; min-width: 0; }
+.crm-thread-button[aria-pressed="true"] { background: #e4eeff; border-color: #6d99e5; }
+.crm-thread-button strong, .crm-thread-button small, .crm-thread-button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-thread-button span { color: #526780; font-size: .85rem; }
+.crm-inbox-thread { padding: 16px; min-width: 0; }
+.crm-inbox-thread h2 { font-size: 1.2rem; }
+#inbox-review:not([hidden]), #inbox-reply:not([hidden]) { display:flex; flex-wrap:wrap; gap: 10px; align-items:end; }
+#inbox-review label { display:grid; gap:4px; }
+#inbox-messages { min-height: 160px; max-height: 48vh; overflow: auto; padding: 10px; background: #f6f8fc; border-radius: 14px; margin-block: 12px; }
+.crm-chat-message { width:fit-content; max-width:90%; padding: 8px 12px; background:white; border:1px solid #dce5f2; border-radius: 14px 14px 14px 4px; margin: 6px 0; }
+.crm-chat-own { margin-left:auto; background:#e4eeff; border-radius: 14px 14px 4px 14px; }
+.crm-chat-message small { color: #4d6079; }
+.crm-chat-message p { margin: 4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+#inbox-reply textarea { flex:1 1 140px; }
+@media (max-width: 720px) {
+  .crm-inbox { grid-template-columns:1fr; }
+  .crm-inbox-sidebar { border-right:0; border-bottom:1px solid #dce5f2; }
+  #inbox-threads { max-height: 180px; }
+}

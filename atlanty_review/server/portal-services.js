@@ -37,7 +37,9 @@ function portalServices(router, pool, customer, limit) {
     await pool.query(`
       WITH thread AS (
         INSERT INTO public.portal_conversations(account_id, team) VALUES ($1, $2)
-        ON CONFLICT (account_id, team) DO UPDATE SET updated_at = now()
+        ON CONFLICT (account_id, team) DO UPDATE SET updated_at = now(),
+          review_status = CASE WHEN portal_conversations.review_status='resuelto' THEN 'pendiente'
+            ELSE portal_conversations.review_status END
         RETURNING id
       )
       INSERT INTO public.portal_messages(conversation_id, sender, body)
@@ -157,7 +159,9 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
 
   app.get('/api/crm/portal/support', requireAuth, enabled, async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT t.id, t.team, c.name AS client, t.updated_at
+      SELECT t.id, t.team, c.name AS client, t.updated_at, t.review_status, t.topic,
+             (SELECT body FROM public.portal_messages m WHERE m.conversation_id=t.id AND m.sender='cliente'
+              ORDER BY m.id DESC LIMIT 1) AS preview
       FROM public.portal_conversations t JOIN public.portal_accounts a ON a.id = t.account_id
       JOIN public.clients c ON c.id = a.client_id
       WHERE t.team = ANY($1::text[]) ORDER BY t.updated_at DESC LIMIT 100
@@ -168,6 +172,20 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
   app.get('/api/crm/portal/support/:id', requireAuth, enabled, async (req, res) => {
     if (!/^\d{1,18}$/.test(req.params.id)) return res.sendStatus(404);
     res.json(await messages(pool, 'c.id = $1 AND c.team = ANY($2::text[])', [req.params.id, visibleTeams(req.role)]));
+  });
+
+  app.patch('/api/crm/portal/support/:id', requireAuth, enabled, async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id)) return res.sendStatus(404);
+    const { status, topic } = req.body || {};
+    if (!['pendiente','en_revision','resuelto'].includes(status) ||
+        ![null,'consulta','reclamo','reserva','pedido'].includes(topic)) {
+      return res.status(400).json({ error: 'Selecciona un estado y un tipo válidos.' });
+    }
+    const result = await pool.query(`
+      UPDATE public.portal_conversations SET review_status=$3, topic=$4
+      WHERE id=$1 AND team=ANY($2::text[])`, [req.params.id, visibleTeams(req.role), status, topic]);
+    if (!result.rowCount) return res.sendStatus(404);
+    res.json({ status, topic });
   });
 
   app.post('/api/crm/portal/support/:id', requireAuth, enabled, async (req, res) => {

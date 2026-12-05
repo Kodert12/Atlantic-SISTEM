@@ -4,7 +4,7 @@ const ROUTES = [
   ['visits', 'Visitas y juegos'], ['finance', 'Caja y finanzas'],
   ['promos', 'Promociones'], ['incidents', 'Incidencias'],
   ['reports', 'Reportes'], ['settings', 'Configuración'], ['portal-activity', 'Actividad del portal'],
-  ['portal-balances', 'Saldos del portal'], ['portal-recharges', 'Recargas del portal'], ['portal-support', 'Chat del portal']
+  ['portal-balances', 'Saldos del portal'], ['portal-recharges', 'Validación de pagos'], ['portal-support', 'Bandeja de atención']
 ];
 
 // Rol y permisos de la sesión actual (los entrega el servidor al iniciar sesión).

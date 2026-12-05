@@ -44,7 +44,7 @@ function openClientForm(id){
       Object.assign(c,d)
     }else{
       db.clients.push({
-        ...d,id:Math.max(0,...db.clients.map(x=>x.id))+1,tier:'Silver',membershipStatus:'Pendiente de pago',paymentStatus:'Pendiente',membershipPrice:MEMBER_PLANS.Silver.price
+        ...d,id:Math.max(0,...db.clients.map(x=>x.id))+1,tier:null
       })
     }
     const submit=e.submitter;

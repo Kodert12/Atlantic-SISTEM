@@ -16,7 +16,7 @@ create table if not exists public.clients (
   membership_price numeric(12,2), membership_start date, membership_end date,
   membership_status text, payment_status text, membership_payment text,
   membership_paid_at timestamptz, membership_reference text,
-  tier text default 'Silver', status text default 'Activo',
+  tier text, status text default 'Activo',
   visits integer not null default 0 check (visits >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -110,7 +110,7 @@ begin
   for r in select value from public.atlanty_app_state s cross join lateral jsonb_array_elements(coalesce(s.state->'clients','[]'::jsonb)) value where s.id=1 loop
     rid := coalesce(r->>'id', gen_random_uuid()::text);
     insert into public.clients(app_id,payload,name,doc,email,phone,doc_type,birth_date,nationality,gender,address,district,occupation,contact_preference,client_notes,marketing_consent,membership_price,membership_start,membership_end,membership_status,payment_status,membership_payment,membership_paid_at,membership_reference,tier,status,visits)
-    values(rid,r,coalesce(r->>'name','Cliente'),coalesce(nullif(r->>'doc',''),'ATLANTY-'||rid),r->>'email',r->>'phone',coalesce(r->>'docType',r->>'doc_type'),nullif(coalesce(r->>'birthDate',r->>'birth_date'),'')::date,r->>'nationality',r->>'gender',r->>'address',r->>'district',r->>'occupation',coalesce(r->>'contactPreference',r->>'contact_preference'),coalesce(r->>'clientNotes',r->>'client_notes'),coalesce((r->>'marketingConsent')::boolean,false),nullif(r->>'membershipPrice','')::numeric,nullif(coalesce(r->>'membershipStart',r->>'membership_start'),'')::date,nullif(coalesce(r->>'membershipEnd',r->>'membership_end'),'')::date,coalesce(r->>'membershipStatus',r->>'membership_status'),coalesce(r->>'paymentStatus',r->>'payment_status'),coalesce(r->>'membershipPayment',r->>'membership_payment'),nullif(coalesce(r->>'membershipPaidAt',r->>'membership_paid_at'),'')::timestamptz,coalesce(r->>'membershipReference',r->>'membership_reference'),coalesce(r->>'tier','Silver'),coalesce(r->>'status','Activo'),coalesce(nullif(r->>'visits','')::integer,0)) on conflict do nothing;
+    values(rid,r,coalesce(r->>'name','Cliente'),coalesce(nullif(r->>'doc',''),'ATLANTY-'||rid),r->>'email',r->>'phone',coalesce(r->>'docType',r->>'doc_type'),nullif(coalesce(r->>'birthDate',r->>'birth_date'),'')::date,r->>'nationality',r->>'gender',r->>'address',r->>'district',r->>'occupation',coalesce(r->>'contactPreference',r->>'contact_preference'),coalesce(r->>'clientNotes',r->>'client_notes'),coalesce((r->>'marketingConsent')::boolean,false),nullif(r->>'membershipPrice','')::numeric,nullif(coalesce(r->>'membershipStart',r->>'membership_start'),'')::date,nullif(coalesce(r->>'membershipEnd',r->>'membership_end'),'')::date,coalesce(r->>'membershipStatus',r->>'membership_status'),coalesce(r->>'paymentStatus',r->>'payment_status'),coalesce(r->>'membershipPayment',r->>'membership_payment'),nullif(coalesce(r->>'membershipPaidAt',r->>'membership_paid_at'),'')::timestamptz,coalesce(r->>'membershipReference',r->>'membership_reference'),nullif(r->>'tier',''),coalesce(r->>'status','Activo'),coalesce(nullif(r->>'visits','')::integer,0)) on conflict do nothing;
   end loop;
   for r in select value from public.atlanty_app_state s cross join lateral jsonb_array_elements(coalesce(s.state->'promos','[]'::jsonb)) value where s.id=1 loop
     rid := coalesce(r->>'id',gen_random_uuid()::text);
