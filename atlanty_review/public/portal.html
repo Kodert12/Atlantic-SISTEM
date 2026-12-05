@@ -109,7 +109,7 @@
 
 <section id="lobby" class="hide">
   <div class="top">
-    <div><h1 id="hola">Bienvenido</h1><p class="muted">Juegos con créditos de demostración.</p></div>
+    <div><h1 id="hola">Bienvenido</h1><p id="lobby-membership" class="muted hide"></p><p class="muted">Juegos con créditos de demostración.</p></div>
     <div class="account-balance"><div class="bal"><span id="bal">1000</span> créditos</div>
       <button class="alt" id="salir" type="button">Salir</button></div>
   </div>
@@ -244,7 +244,7 @@
   </form>
   <section class="account-service" aria-labelledby="purchase-title">
     <h2 id="purchase-title">Membresías</h2>
-    <p id="purchase-current" class="muted">Consultando planes…</p>
+    <p id="purchase-current" class="muted">Consultando planes…</p><p id="purchase-receipt" class="hide"></p>
     <form id="membership-purchase" class="hide">
       <label for="purchase-plan">Elige tu plan</label>
       <select id="purchase-plan" required></select>
@@ -406,6 +406,7 @@ function entrar(d){
   $("profile-email").value = d.email || "";
   $("profile-phone").value = d.telefono || "";
   setCreditBalance(d.creditos);
+  showActiveMembership(d.membresia_activa);
   $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
   showCustomerPage();
 }
@@ -688,6 +689,11 @@ function showMembershipBenefit() {
   $("purchase-benefit").textContent = membershipPlans[$("purchase-plan").value]?.food || "";
 }
 
+function showActiveMembership(plan) {
+  $("lobby-membership").classList.toggle("hide", !plan);
+  $("lobby-membership").textContent = plan ? "Membresía activa · " + plan : "";
+}
+
 async function loadMemberships() {
   const result = await api("/membresias");
   if (!result.ok) {
@@ -700,6 +706,13 @@ async function loadMemberships() {
   $("purchase-current").textContent = account.tier
     ? account.tier + " · " + (account.membership_status || "Sin estado") + (end ? " · Vigencia hasta " + end : "")
     : "Aún no tienes una membresía.";
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Lima" });
+  const active = account.membership_status === "Activa" && (!end || end >= today);
+  showActiveMembership(active ? account.tier : null);
+  $("purchase-receipt").classList.toggle("hide", !account.cost_credits);
+  $("purchase-receipt").textContent = account.cost_credits
+    ? "Compra del " + account.starts_on + " · " + Number(account.cost_credits).toLocaleString("es-PE") + " créditos consumidos"
+    : "";
   const select = $("purchase-plan");
   const previous = select.value;
   select.replaceChildren(...Object.entries(plans).map(([name, plan]) => new Option(
@@ -707,9 +720,7 @@ async function loadMemberships() {
   if (Object.hasOwn(plans, previous)) select.value = previous;
   showMembershipBenefit();
   $("membership-purchase").classList.remove("hide");
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Lima" });
-  $("membership-purchase").querySelector('button[type="submit"]').disabled =
-    account.membership_status === "Activa" && (!end || end >= today);
+  $("membership-purchase").querySelector('button[type="submit"]').disabled = active;
 }
 
 $("purchase-plan").onchange = showMembershipBenefit;

@@ -9,14 +9,29 @@ function renderClientsMembers(v) {
   });
   const isMember=page==='members';
   const showBalance = Boolean(atlantySession.permissions.transactions);
+  const refreshButton = isMember && showBalance ? '<button type="button" class="light" id="membership-refresh">Actualizar consumos</button>' : '';
+  function bindMembershipRefresh() {
+    const button = v.querySelector('#membership-refresh');
+    if (button) button.onclick = () => document.querySelector('#main-navigation [data-route="members"]').click();
+  }
+  const spendingCell = client => {
+    const spending = client.membershipSpending;
+    if (!spending) return '—';
+    const credits = new Intl.NumberFormat('es-PE');
+    return `<details><summary>${credits.format(spending.credits)} créditos</summary>
+      <div class="sub">Últimas compras</div>${spending.recent.map(purchase =>
+        `<div class="sub">${esc(purchase.plan)} · ${esc(displayDate(purchase.date))} · ${credits.format(purchase.credits)} créditos</div>`).join('')}</details>`;
+  };
   if (atlantySession.role !== 'admin') {
     const columns = ['Cliente', 'Membresía', 'Estado'];
     if (showBalance) columns.push('Recargas aprobadas');
-    v.innerHTML = heading(isMember ? 'Membresías' : 'Clientes', '') + `<div class="panel">
+    if (isMember && showBalance) columns.push('Consumo en membresías');
+    v.innerHTML = heading(isMember ? 'Membresías' : 'Clientes', '', refreshButton) + `<div class="panel">
       <div class="toolbar"><input id="restricted-client-search" type="search" aria-label="Buscar cliente" placeholder="Buscar cliente" value="${esc(filter)}"></div>
       ${table(columns,arr.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.tier || 'Sin membresía')}</td>
-      <td>${esc(c.status)}</td>${showBalance ? `<td>${c.portalBalance ? money(c.portalBalance.soles) : '—'}</td>` : ''}</tr>`))}
+      <td>${esc(c.status)}</td>${showBalance ? `<td>${c.portalBalance ? money(c.portalBalance.soles) : '—'}</td>` : ''}${isMember && showBalance ? `<td>${spendingCell(c)}</td>` : ''}</tr>`))}
     </div>`;
+    bindMembershipRefresh();
     const search = v.querySelector('#restricted-client-search');
     search.oninput = event => {
       const position = event.target.selectionStart;
@@ -28,7 +43,7 @@ function renderClientsMembers(v) {
     };
     return;
   }
-  const action=`<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
+  const action=`${refreshButton}<button class="primary" id="new">+ ${isMember?'Nuevo cliente':'Registrar cliente'}</button><button class="light" id="export">↓ Exportar CSV</button>`;
   const hero=isMember?`<div class="member-plans">${Object.keys(MEMBER_PLANS).map(planCard).join('')}</div>`:'';
   v.innerHTML=heading(isMember?'Membresías y fidelización':'Gestión integral de clientes','',action)+hero+`<div class="panel"><div class="toolbar"><input id="search" aria-label="Buscar clientes" placeholder="Buscar nombre, documento, teléfono o ciudad..." value="${esc(filter)}"><select id="tier" aria-label="Filtrar por membresía"><option value="">Todas las membresías</option>${Object.keys(MEMBER_PLANS).map(x=>`<option ${
     tierFilter===x?'selected':''
@@ -36,7 +51,7 @@ function renderClientsMembers(v) {
   >${
     x
   }
-  </option>`).join('')}</select><span class="sub" role="status">${arr.length} de ${db.clients.length} clientes</span></div>${isMember?table(['Cliente','Categoría','Precio (S/)','Vigencia','Pago','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
+  </option>`).join('')}</select><span class="sub" role="status">${arr.length} de ${db.clients.length} clientes</span></div>${isMember?table(['Cliente','Categoría','Precio (S/)','Vigencia','Pago','Consumo en membresías','Estado','Acciones'],arr.map(c=>`<tr><td><b>${
     esc(c.name)
   }
   </b><div class="sub">${
@@ -60,7 +75,7 @@ function renderClientsMembers(v) {
   </span><div class="sub">${
     esc(c.tier ? c.membershipPayment || 'Sin registrar' : '')
   }
-  </div></td><td><span class="tag ${memberStatus(c)==='Activa'?'':'warn'}">${
+  </div></td><td>${spendingCell(c)}</td><td><span class="tag ${memberStatus(c)==='Activa'?'':'warn'}">${
     esc(memberStatus(c))
   }
   </span></td><td><div class="member-actions"><button class="primary" data-membership="${c.id}">Gestionar plan</button><button class="light" data-edit="${c.id}">Datos</button></div></td></tr>`)):table(['Cliente','Documento','Contacto','Residencia','Membresía',...(showBalance?['Saldo del cliente']:[]),'Estado','Acciones'],arr.map(c=>`<tr><td><b>${
@@ -94,6 +109,7 @@ function renderClientsMembers(v) {
     esc(c.status||'Activo')
   }
   </span></td><td><div class="member-actions"><button class="light" data-edit="${c.id}">Editar ficha</button><button class="light" data-membership="${c.id}">Membresía</button><button class="danger" data-delete="${c.id}">Eliminar</button></div></td></tr>`))}</div>`;
+  bindMembershipRefresh();
   $('#new').onclick=()=>openClientForm();
   $('#export').onclick=()=>exportCSV('clients');
   $('#search').oninput=e=>{

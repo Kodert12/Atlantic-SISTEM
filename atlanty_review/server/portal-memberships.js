@@ -9,8 +9,14 @@ const plans = {
 module.exports = function membershipRoutes(router, pool, session, ready, limit) {
   router.get('/membresias', session, ready, async (req, res) => {
     const { rows: [account] } = await pool.query(`
-      SELECT c.tier,c.membership_status,c.membership_end
-      FROM public.portal_accounts a JOIN public.clients c ON c.id=a.client_id WHERE a.id=$1`, [req.accountId]);
+      SELECT c.tier,c.membership_status,c.membership_end,a.credits AS creditos,
+        latest.cost_credits,latest.starts_on::text,latest.expires_on::text
+      FROM public.portal_accounts a JOIN public.clients c ON c.id=a.client_id
+      LEFT JOIN LATERAL (
+        SELECT p.cost_credits,p.starts_on,p.expires_on FROM public.portal_membership_purchases p
+        WHERE p.account_id=a.id AND c.membership_reference='PORTAL-' || p.id::text LIMIT 1
+      ) latest ON true
+      WHERE a.id=$1`, [req.accountId]);
     if (!account) return res.sendStatus(401);
     res.json({ account, plans });
   });

@@ -286,6 +286,7 @@ async function writeCollection(client, key, records, isAdmin) {
     const appId = ids[i];
     if (key === 'clients') {
       delete r.portalBalance;
+      delete r.membershipSpending;
       const { rows: [current] } = await client.query(
         'SELECT payload FROM public.clients WHERE app_id=$1 FOR UPDATE', [appId]);
       const data = current?.payload;
@@ -343,6 +344,23 @@ app.get('/api/state', requireAuth, async (req, res) => {
       for (const customer of result.clients) {
         const account = balances.get(String(customer.id));
         if (account) customer.portalBalance = { soles: Number(account.funded)/100, credits: account.credits };
+      }
+    }
+    if (portalAvailable && req.permissions.clients && req.permissions.transactions) {
+      const { rows } = await client.query(`
+        WITH purchases AS (
+          SELECT p.*,row_number() OVER (PARTITION BY p.account_id ORDER BY p.id DESC) AS position
+          FROM public.portal_membership_purchases p
+        )
+        SELECT coalesce(c.app_id,c.id::text) AS id, sum(p.cost_credits) AS spent_credits,
+          jsonb_agg(jsonb_build_object('plan',p.plan,'credits',p.cost_credits,'date',p.starts_on)
+            ORDER BY p.id DESC) FILTER (WHERE p.position <= 10) AS recent
+        FROM purchases p JOIN public.portal_accounts a ON a.id=p.account_id
+        JOIN public.clients c ON c.id=a.client_id GROUP BY c.id`);
+      const spending = new Map(rows.map(row => [row.id,{ credits:Number(row.spent_credits), recent:row.recent }]));
+      for (const customer of result.clients) {
+        const summary = spending.get(String(customer.id));
+        if (summary) customer.membershipSpending = summary;
       }
     }
     res.set('Cache-Control', 'no-store').json(result);

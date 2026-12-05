@@ -80,7 +80,9 @@ async function requiereSesion(req, res, next) {
 }
 async function perfil(accountId) {
   const r = await pool.query(
-    `SELECT c.name AS nombre, a.email, c.phone AS telefono, a.credits AS creditos
+    `SELECT c.name AS nombre, a.email, c.phone AS telefono, a.credits AS creditos,
+      CASE WHEN c.membership_status='Activa' AND (c.membership_end IS NULL OR
+        c.membership_end >= (now() AT TIME ZONE 'America/Lima')::date) THEN c.tier END AS membresia_activa
      FROM public.portal_accounts a JOIN public.clients c ON c.id = a.client_id
      WHERE a.id = $1`, [accountId]);
   return r.rows[0];
