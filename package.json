@@ -7,5 +7,6 @@
   },
   "workspaces": [
     "atlanty_review"
-  ]
+  ],
+  "private": true
 }
