@@ -63,6 +63,9 @@ const pool = process.env.DATABASE_URL ? new Pool({
   ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
   max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000
 }) : null;
+pool?.on('error', error => {
+  console.error('Conexión inactiva del CRM interrumpida:', error.code || error.message);
+});
 
 /* Prepara autenticación y respaldo. Las tablas de módulos se crean con database/schema.sql. */
 async function ensureSchema() {

@@ -14,6 +14,9 @@ const pool = new Pool({
   connectionString: url,
   ssl: process.env.DATABASE_SSL === 'false' || /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false }
 });
+pool.on('error', error => {
+  console.error('Conexión inactiva del portal interrumpida:', error.code || error.message);
+});
 
 const APUESTA_PREDETERMINADA = 50;
 const APUESTA_MAXIMA = 1000;
