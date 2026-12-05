@@ -275,7 +275,7 @@
       </select></div>
       <div><label for="recharge-reference">Referencia o código de operación</label><input id="recharge-reference" minlength="4" maxlength="64" required></div>
       <div><label for="recharge-welcome">Cupón de primera recarga (opcional)</label><input id="recharge-welcome" maxlength="24" autocapitalize="characters" spellcheck="false"></div>
-      <p class="wide muted">El bono, si aplica, se abona una vez al aprobar Caja la primera recarga. El bono máximo es S/ 25 equivalentes a 2.500 créditos de demostración.</p>
+      <p class="wide muted">El bono, si aplica, se abona una vez al aprobar Caja la primera recarga. El bono máximo es de 25 créditos de demostración.</p>
       <div class="wide row"><button type="submit">Enviar a Caja</button><button id="recharge-refresh" type="button" class="alt">Actualizar estado</button></div>
     </form>
     <p id="recharge-status" role="status"></p>
@@ -391,7 +391,10 @@ async function api(ruta, cuerpo, metodo = cuerpo ? "POST" : "GET"){
   try{
     var r = await fetch("/api/portal" + ruta, opt);
     var d = await r.json().catch(function(){return {}});
-    if(r.status===401 && token){ salirLocal(); }
+    if (token && (r.status === 401 || d.code === "ACCOUNT_FROZEN")) {
+      salirLocal();
+      if (d.code === "ACCOUNT_FROZEN") $("errLog").textContent = d.error;
+    }
     return r.ok ? {ok:true, data:d} : {ok:false, error:d.error || "Ocurrió un error."};
   }catch(e){ return {ok:false, error:"Sin conexión con el servidor."}; }
 }
@@ -765,7 +768,7 @@ async function loadRecharges() {
     if (row.credited_credits > 0) item.textContent += " · +" + row.credited_credits + " créditos";
     if (row.welcome_code) {
       item.textContent += " · Cupón " + row.welcome_code;
-      if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + soles.format(row.welcome_bonus_credits / 100) + " en créditos demo";
+      if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + row.welcome_bonus_credits + " créditos demo";
       else if (row.status === "aprobada") item.textContent += " · Cupón sin bono";
     }
     return item;

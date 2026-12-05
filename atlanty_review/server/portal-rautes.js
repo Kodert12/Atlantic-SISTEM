@@ -38,8 +38,8 @@ async function checkPass(p, h) {
   const d = await scrypt(p, Buffer.from(s, 'hex')), b = Buffer.from(k, 'hex');
   return d.length === b.length && crypto.timingSafeEqual(d, b);
 }
-function firmar(accountId) {
-  const p = Buffer.from(JSON.stringify({ a: accountId, exp: Date.now() + SESION_MS })).toString('base64url');
+function firmar(accountId, version = 0) {
+  const p = Buffer.from(JSON.stringify({ a: accountId, version, exp: Date.now() + SESION_MS })).toString('base64url');
   return p + '.' + crypto.createHmac('sha256', SECRET).update(p).digest('base64url');
 }
 function leer(token) {
@@ -48,7 +48,7 @@ function leer(token) {
   const e = crypto.createHmac('sha256', SECRET).update(p).digest('base64url');
   const a = Buffer.from(s), b = Buffer.from(e);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try { const d = JSON.parse(Buffer.from(p, 'base64url')); return d.exp > Date.now() ? d.a : null; } catch { return null; }
+  try { const d = JSON.parse(Buffer.from(p, 'base64url')); return d.exp > Date.now() && d.a ? d : null; } catch { return null; }
 }
 const hits = new Map();
 function limitar(max, ms) {
@@ -73,9 +73,17 @@ function edad(f) {
 const TIPOS_DOC = ['DNI', 'CE', 'Pasaporte'];
 
 async function requiereSesion(req, res, next) {
-  const id = leer((req.headers.authorization || '').replace('Bearer ', ''));
-  if (!id) return res.status(401).json({ error: 'Sesión vencida. Ingresa de nuevo.' });
-  req.accountId = id;
+  const session = leer((req.headers.authorization || '').replace('Bearer ', ''));
+  if (!session) return res.status(401).json({ error: 'Sesión vencida. Ingresa de nuevo.' });
+  const { rows: [account] } = await pool.query(`
+    SELECT to_jsonb(a)->>'frozen_at' AS frozen_at,
+      coalesce((to_jsonb(a)->>'session_version')::int,0) AS session_version
+    FROM public.portal_accounts a WHERE id=$1`, [session.a]);
+  if (account?.frozen_at) return res.status(403).json({ error: 'Tu cuenta está congelada. Comunícate con Atención al cliente.', code: 'ACCOUNT_FROZEN' });
+  if (!account || account.session_version !== (session.version ?? 0)) {
+    return res.status(401).json({ error: 'Sesión vencida. Ingresa de nuevo.' });
+  }
+  req.accountId = session.a;
   next();
 }
 async function perfil(accountId) {
@@ -135,13 +143,16 @@ router.post('/registro', limitar(5, 60_000), async (req, res) => {
 // ---------- login ----------
 router.post('/login', limitar(10, 60_000), async (req, res) => {
   try {
-    const r = await pool.query('select id, password_hash from public.portal_accounts where email = $1', [texto(req.body.email, 160).toLowerCase()]);
+    const r = await pool.query( `SELECT id,password_hash,to_jsonb(a)->>'frozen_at' AS frozen_at,
+      coalesce((to_jsonb(a)->>'session_version')::int,0) AS session_version
+      FROM public.portal_accounts a WHERE email=$1`, [texto(req.body.email, 160).toLowerCase()]);
     const a = r.rows[0];
     if (!a || !(await checkPass(texto(req.body.password, 100), a.password_hash)))
       return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+    if (a.frozen_at) return res.status(403).json({ error: "Tu cuenta está congelada. Comunícate con Atención al cliente." });
     const profile = await perfil(a.id);
     await recordLogin(pool, profile?.nombre || 'Cliente', 'cliente', String(a.id));
-    res.json({ token: firmar(a.id), ...profile });
+    res.json({ token: firmar(a.id, a.session_version), ...profile });
   } catch (e) { console.error('login portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
 

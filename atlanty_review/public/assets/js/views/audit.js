@@ -2,11 +2,11 @@ async function renderAudit(view) {
   const resources = {
     sesiones: 'Sesiones', clients: 'Clientes', promotions: 'Promociones', incidents: 'Incidencias',
     customer_visits: 'Visitas y juegos', financial_movements: 'Caja', atlanty_users: 'Usuarios',
-    atencion: 'Atención', recargas: 'Recargas'
+    atencion: 'Atención', recargas: 'Recargas', cuentas_portal: 'Cuentas del portal'
   };
   const actions = {
     login: 'Inició sesión', insert: 'Creó', update: 'Editó', delete: 'Eliminó',
-    revisar: 'Actualizó seguimiento', responder: 'Respondió', aprobar: 'Aprobó', rechazar: 'Rechazó'
+    revisar: 'Actualizó seguimiento', responder: 'Respondió', aprobar: 'Aprobó', rechazar: 'Rechazó', freeze: 'Congeló', unfreeze: 'Reactivó', deduct: 'Descontó créditos'
   };
   const roles = { admin:'Administración', caja:'Caja', seguridad:'Seguridad', marketing:'Marketing', cliente:'Cliente' };
   view.innerHTML = heading('Bitácora', '') + `

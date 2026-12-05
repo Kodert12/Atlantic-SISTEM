@@ -335,7 +335,7 @@ app.get('/api/state', requireAuth, async (req, res) => {
     }
     if (req.permissions.clients && req.permissions.transactions && portalAvailable) {
       const accounts = await client.query(`
-        SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,
+        SELECT coalesce(c.app_id,c.id::text) AS id,a.credits,a.frozen_at,
                coalesce(sum(r.amount_cents),0) AS funded
         FROM public.portal_accounts a JOIN public.clients c ON c.id=a.client_id
         LEFT JOIN public.portal_recharges r ON r.account_id=a.id AND r.status='aprobada'
@@ -343,7 +343,7 @@ app.get('/api/state', requireAuth, async (req, res) => {
       const balances = new Map(accounts.rows.map(row => [row.id, row]));
       for (const customer of result.clients) {
         const account = balances.get(String(customer.id));
-        if (account) customer.portalBalance = { soles: Number(account.funded)/100, credits: account.credits };
+        if (account) customer.portalBalance = { soles: Number(account.funded)/100, credits: account.credits, frozen: Boolean(account.frozen_at) };
       }
     }
     if (portalAvailable && req.permissions.clients && req.permissions.transactions) {

@@ -46,8 +46,8 @@ async function grantWelcomeBonus(db, recharge) {
   if (previous) return 0;
   const offer = await welcomeCampaign(db, recharge.account_id, recharge.welcome_code, true);
   if (!offer) return 0;
-  // Un céntimo de beneficio promocional equivale a un crédito demo.
-  const bonus = Math.min(2500, Math.floor(recharge.amount_cents * offer.percent / 100));
+  // Para el bono se entrega un crédito por cada sol entero del beneficio calculado.
+  const bonus = Math.min(25, Math.floor(recharge.amount_cents * offer.percent / 10000));
   const claims = Array.isArray(offer.payload.claims) ? offer.payload.claims : [];
   const cost = claims.reduce((total, entry) => total + Math.round(Number(entry.cost || 0) * 100), 0);
   if (!bonus || claims.some(entry => String(entry.clientId) === offer.app_id)
@@ -209,6 +209,57 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
       ORDER BY p.id DESC LIMIT 150
     `);
     res.json(rows);
+  });
+
+  app.patch('/api/crm/portal/accounts/:id', requireAuth, requireModule('users', 'rw'), enabled, async (req, res) => {
+    const { action, amount, reason, requestKey } = req.body || {};
+    const why = messageBody(reason);
+    if (!/^-?\d{1,16}$/.test(req.params.id) || !['freeze','unfreeze','deduct'].includes(action)
+        || why.length < 5 || why.length > 300 ||
+        (action === 'deduct' && (!Number.isSafeInteger(amount) || amount < 1 || amount > 2147483647 ||
+          typeof requestKey !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestKey)))) {
+      return res.status(400).json({ error: 'Indica la acción, un motivo y, para descontar, una cantidad entera de créditos.' });
+    }
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      const { rows: [account] } = await db.query(`
+        SELECT a.id,a.credits,a.frozen_at FROM public.portal_accounts a
+        JOIN public.clients c ON c.id=a.client_id
+        WHERE coalesce(c.app_id,c.id::text)=$1 FOR UPDATE OF a`, [req.params.id]);
+      if (!account) return res.status(404).json({ error: 'No hay una cuenta del portal asociada a este cliente.' });
+      let after;
+      if (action === 'deduct') {
+        const { rows: [existing] } = await db.query(
+          'SELECT credits,reason FROM public.portal_credit_deductions WHERE account_id=$1 AND request_key=$2',
+          [account.id,requestKey]);
+        if (existing) {
+          if (existing.credits !== amount || existing.reason !== why) return res.sendStatus(409);
+          return res.json({ credits:account.credits, frozen:Boolean(account.frozen_at) });
+        }
+        if (account.credits < amount) return res.status(409).json({ error: 'El cliente no tiene créditos disponibles suficientes.' });
+        await db.query(`INSERT INTO public.portal_credit_deductions(account_id,request_key,credits,reason,reviewed_by)
+          VALUES ($1,$2,$3,$4,$5)`, [account.id,requestKey,amount,why,req.user]);
+        ({ rows: [after] } = await db.query(
+          'UPDATE public.portal_accounts SET credits=credits-$2 WHERE id=$1 RETURNING credits,frozen_at',
+          [account.id,amount]));
+      } else {
+        const freeze = action === 'freeze';
+        if (freeze === Boolean(account.frozen_at)) {
+          return res.json({ credits:account.credits, frozen:freeze });
+        }
+        ({ rows: [after] } = await db.query(`
+          UPDATE public.portal_accounts SET frozen_at=CASE WHEN $2 THEN now() ELSE NULL END,
+            session_version=session_version+1 WHERE id=$1 RETURNING credits,frozen_at`, [account.id,freeze]));
+      }
+      await addEvent(db, { actor:req.user, role:req.role, action, resource:'cuentas_portal', recordId:req.params.id,
+        fields: action === 'deduct' ? [amount + ' créditos', why] : [why] });
+      await db.query('COMMIT');
+      res.json({ credits:after.credits, frozen:Boolean(after.frozen_at) });
+    } finally {
+      await db.query('ROLLBACK').catch(() => {});
+      db.release();
+    }
   });
 
   app.get('/api/crm/portal/support', requireAuth, enabled, async (req, res) => {

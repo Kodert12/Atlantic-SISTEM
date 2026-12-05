@@ -105,10 +105,11 @@ function renderClientsMembers(v) {
   </span><div class="sub">${
     c.tier ? money(memberPrice(c)) : '—'
   }
-  </div></td>${showBalance?`<td>${c.portalBalance?`<b>${money(c.portalBalance.soles)}</b><div class="sub">${Number(c.portalBalance.credits)} créditos demo</div>`:'—'}</td>`:''}<td><span class="tag ${c.status==='Activo'?'':'bad'}">${
+  </div></td>${showBalance?`<td>${c.portalBalance?`<b>${money(c.portalBalance.soles)}</b><div class="sub">${Number(c.portalBalance.credits)} créditos demo</div>${c.portalBalance.frozen ? '<span class="tag warn">Cuenta congelada</span>' : ''}`:'—'}</td>`:''}<td><span class="tag ${c.status==='Activo'?'':'bad'}">${
     esc(c.status||'Activo')
   }
-  </span></td><td><div class="member-actions"><button class="light" data-edit="${c.id}">Editar ficha</button><button class="light" data-membership="${c.id}">Membresía</button><button class="danger" data-delete="${c.id}">Eliminar</button></div></td></tr>`))}</div>`;
+  </span></td><td><div class="member-actions"><button class="light" data-edit="${c.id}">Editar ficha</button><button class="light" data-membership="${c.id}">Membresía</button>${c.portalBalance ? `<button class="light" data-portal-account="${c.id}">Gestionar cuenta</button>` : ''}
+    <button class="danger" data-delete="${c.id}">Eliminar</button></div></td></tr>`))}</div>`;
   bindMembershipRefresh();
   $('#new').onclick=()=>openClientForm();
   $('#export').onclick=()=>exportCSV('clients');
@@ -145,6 +146,9 @@ function renderClientsMembers(v) {
       openMemberForm(id,b.dataset.plan)
     }
   });
+  v.querySelectorAll('[data-portal-account]').forEach(button => {
+    button.onclick = () => openPortalAccountControls(db.clients.find(c => String(c.id) === button.dataset.portalAccount));
+  });
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
     const id=+b.dataset.delete;
     if(db.visits.some(x=>x.clientId===id)){
@@ -157,4 +161,62 @@ function renderClientsMembers(v) {
       renderPage()
     }
   })
+}
+
+function openPortalAccountControls(customer) {
+  if (!customer?.portalBalance || atlantySession.role !== 'admin') return;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-backdrop';
+  const frozen = customer.portalBalance.frozen;
+  const freezeAction = frozen ? 'unfreeze' : 'freeze';
+  overlay.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="portal-account-title">
+    <div class="modal-header"><div><h2 id="portal-account-title">${esc(customer.name)}</h2>
+    <p class="sub">${Number(customer.portalBalance.credits).toLocaleString('es-PE')} créditos disponibles · ${frozen ? 'Congelada' : 'Activa'}</p></div>
+    <button type="button" class="ghost" data-close aria-label="Cerrar">×</button></div>
+    <form id="portal-account-form">
+      <div class="field"><label for="portal-account-action">Acción</label><select id="portal-account-action" name="action">
+        <option value="deduct">Descontar créditos</option><option value="${freezeAction}">${frozen ? 'Reactivar cuenta' : 'Congelar cuenta'}</option>
+      </select></div>
+      <div class="field" id="portal-account-amount-field"><label for="portal-account-amount">Créditos a descontar</label>
+      <input id="portal-account-amount" name="amount" type="number" min="1" max="${Number(customer.portalBalance.credits)}" step="1" required></div>
+      <div class="field"><label for="portal-account-reason">Motivo</label>
+      <textarea id="portal-account-reason" name="reason" rows="3" minlength="5" maxlength="300" required></textarea></div>
+      <p role="status" id="portal-account-status"></p>
+      <div class="modal-footer"><button type="button" class="light" data-close>Cancelar</button><button type="submit" class="primary">Confirmar</button></div>
+    </form></div>`;
+  document.body.append(overlay);
+  const form = overlay.querySelector('form');
+  const send = form.querySelector('[type=submit]');
+  const status = overlay.querySelector('[role=status]');
+  let attempt = null;
+  const close = () => { if (!send.disabled) overlay.remove(); };
+  overlay.querySelectorAll('[data-close]').forEach(button => button.onclick = close);
+  overlay.onkeydown = event => { if (event.key === 'Escape') close(); };
+  form.elements.action.onchange = () => {
+    const deduct = form.elements.action.value === 'deduct';
+    overlay.querySelector('#portal-account-amount-field').hidden = !deduct;
+    form.elements.amount.disabled = !deduct;
+  };
+  form.elements.action.focus();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const action = form.elements.action.value;
+    const amount = form.elements.amount.valueAsNumber;
+    const reason = form.elements.reason.value.trim();
+    if (reason.length < 5) return status.textContent = 'Escribe un motivo de al menos cinco caracteres.';
+    const label = action === 'deduct' ? 'descontar ' + amount + ' créditos' : action === 'freeze' ? 'congelar la cuenta' : 'reactivar la cuenta';
+    if (!window.confirm('¿Confirmas que deseas ' + label + '?')) return;
+    const key = JSON.stringify([action,amount,reason]);
+    if (attempt?.key !== key) attempt = { key, requestKey:crypto.randomUUID() };
+    send.disabled = true;
+    try {
+      const result = await fetchPortalCRM('accounts/' + encodeURIComponent(customer.id), 'PATCH',
+        { action, amount, reason, requestKey:attempt.requestKey });
+      Object.assign(customer.portalBalance,result);
+      overlay.remove();
+      if (page === 'clients') renderPage();
+      toast('Cuenta actualizada.');
+    } catch (error) { status.textContent = error.message; }
+    finally { send.disabled = false; }
+  };
 }
