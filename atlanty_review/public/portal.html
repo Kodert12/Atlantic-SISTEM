@@ -253,6 +253,8 @@
   </section>
   <section class="account-service" aria-labelledby="recharges-title">
     <h2 id="recharges-title">Recargas en soles</h2>
+    <p><strong>Saldo disponible: <span id="profile-balance">—</span> créditos</strong></p>
+    <p class="muted">Cada S/ 1 aprobado equivale a 100 créditos de demostración.</p>
     <p class="muted">Si ya realizaste un pago, indica el método y la referencia para que Caja lo verifique. Límite diario de solicitudes de S/ 500.</p>
     <form id="recharge-form" class="access-fields">
       <div><label for="recharge-amount">Importe (S/)</label><input id="recharge-amount" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" required></div>
@@ -391,15 +393,15 @@ function entrar(d){
   $("profile-name").value = d.nombre || "";
   $("profile-email").value = d.email || "";
   $("profile-phone").value = d.telefono || "";
-  credits = d.creditos;
+  setCreditBalance(d.creditos);
   $("hola").textContent = "Hola, " + (d.nombre||"cliente").split(" ")[0];
-  $("bal").textContent = credits;
   showCustomerPage();
 }
 function showCustomerPage() {
   if (location.pathname === "/mi-cuenta") {
     show("profile");
     loadRecharges();
+    refreshCreditBalance();
   } else {
     show("lobby");
     resumeBlackjack();
@@ -675,6 +677,7 @@ async function loadRecharges() {
   const items = result.data.map(row => {
     const item = document.createElement("li");
     item.textContent = `${soles.format(row.amount_cents / 100)} · ${paymentMethods[row.payment_method] || "Método sin registrar"} · ${row.reference} · ${row.status}`;
+    if (row.credited_credits > 0) item.textContent += " · +" + row.credited_credits + " créditos";
     if (row.welcome_code) {
       item.textContent += " · Cupón " + row.welcome_code;
       if (row.welcome_bonus_credits > 0) item.textContent += " · Bono: " + row.welcome_bonus_credits + " créditos";
@@ -690,7 +693,10 @@ async function loadRecharges() {
   $("recharge-list").replaceChildren(...items);
 }
 
-$("recharge-refresh").onclick = loadRecharges;
+$("recharge-refresh").onclick = () => {
+  loadRecharges();
+  refreshCreditBalance();
+};
 $("recharge-form").onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -780,6 +786,31 @@ if (!recoveryPage) restoreSession();
 const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand, #poker-deal, #chip-buy, #chip-redeem, #chip-count, #chip-value, #bj-count, #poker-count, [data-game][data-choice]")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];
 let busy = false;
+let balanceRevision = 0;
+let balanceRefreshPending = false;
+function setCreditBalance(value) {
+  credits = value;
+  $("bal").textContent = value;
+  $("profile-balance").textContent = value;
+}
+
+async function refreshCreditBalance() {
+  if (!token || busy || balanceRefreshPending) return;
+  const currentToken = token;
+  const revision = balanceRevision;
+  balanceRefreshPending = true;
+  try {
+    const result = await api("/fichas");
+    if (result.ok && token === currentToken && revision === balanceRevision && !busy) showChipBalance(result.data);
+  } finally {
+    balanceRefreshPending = false;
+  }
+}
+setInterval(() => {
+  if (document.hidden || ($("profile").classList.contains("hide") && $("lobby").classList.contains("hide"))) return;
+  refreshCreditBalance();
+  if (!$("profile").classList.contains("hide")) loadRecharges();
+}, 30000);
 
 stakeButtons.forEach(button => {
   button.onclick = () => {
@@ -790,6 +821,7 @@ stakeButtons.forEach(button => {
 $("stake").oninput = () => { $("stake-error").textContent = ""; };
 
 function setPlaying(playing) {
+  if (playing) balanceRevision++;
   busy = playing;
   [ $("stake"), $("salir"), ...gameButtons, ...stakeButtons ].forEach(control => {
     control.disabled = playing;
@@ -878,8 +910,7 @@ updateTableChips();
 function showChipBalance(result) {
   availableChips = result.fichas;
   updateTableChips();
-  credits = result.creditos;
-  $("bal").textContent = credits;
+  setCreditBalance(result.creditos);
   $("chip-balances").textContent = chipValues.map(value =>
     value + " créditos: " + (result.fichas[value] || 0) + " fichas").join(" · ");
 }
@@ -1010,8 +1041,7 @@ async function play(game, color) {
     }
 
     const data = result.data;
-    credits = data.creditos;
-    $("bal").textContent = credits;
+    setCreditBalance(data.creditos);
     let outcome = "";
     if (slots) {
       data.rodillos.forEach((symbol, index) => { reels[index].textContent = symbol; });

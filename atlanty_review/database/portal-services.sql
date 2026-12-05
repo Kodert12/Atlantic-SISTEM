@@ -188,3 +188,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS portal_one_welcome_bonus_per_account
 ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.clients, public.portal_accounts, public.portal_recharges,
   public.portal_conversations, public.portal_messages FROM PUBLIC, anon, authenticated;
+
+ALTER TABLE public.portal_recharges ADD COLUMN IF NOT EXISTS credited_credits integer NOT NULL DEFAULT 0
+  CHECK (credited_credits >= 0);
+
+-- Acredita el principal histórico una vez. Los bonos ya tienen su propio registro.
+WITH credited AS (
+  UPDATE public.portal_recharges SET credited_credits=amount_cents
+  WHERE status='aprobada' AND credited_credits=0
+  RETURNING account_id,credited_credits
+), totals AS (
+  SELECT account_id, sum(credited_credits) AS amount FROM credited GROUP BY account_id
+)
+UPDATE public.portal_accounts a SET credits=a.credits+totals.amount
+FROM totals WHERE a.id=totals.account_id;

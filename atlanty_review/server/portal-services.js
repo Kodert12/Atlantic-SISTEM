@@ -88,7 +88,7 @@ function portalServices(router, pool, customer, limit) {
 
   router.get('/recharges', customer, async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT id, amount_cents, reference, payment_method, status, created_at, welcome_code, welcome_bonus_credits
+      SELECT id, amount_cents, reference, payment_method, status, created_at, credited_credits, welcome_code, welcome_bonus_credits
       FROM public.portal_recharges WHERE account_id = $1 ORDER BY id DESC LIMIT 50
     `, [req.accountId]);
     res.json(rows);
@@ -289,7 +289,7 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
 
   app.get('/api/crm/portal/recharges', requireAuth, requireModule('transactions'), enabled, async (_req, res) => {
     const { rows } = await pool.query(`
-      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.payment_method, r.status, r.created_at, r.welcome_code, r.welcome_bonus_credits
+      SELECT r.id, c.name AS client, r.amount_cents, r.reference, r.payment_method, r.status, r.created_at, r.credited_credits, r.welcome_code, r.welcome_bonus_credits
       FROM public.portal_recharges r JOIN public.portal_accounts a ON a.id = r.account_id
       JOIN public.clients c ON c.id = a.client_id
       ORDER BY (r.status = 'pendiente') DESC, r.id DESC LIMIT 150
@@ -309,7 +309,8 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
       `, [req.params.id]);
 
       const { rows: [result] } = await client.query(`
-        UPDATE public.portal_recharges AS r SET status = $2, reviewed_at = now(), reviewed_by = $3
+        UPDATE public.portal_recharges AS r SET status = $2, reviewed_at = now(), reviewed_by = $3,
+          credited_credits = CASE WHEN $2='aprobada' THEN r.amount_cents ELSE 0 END
         WHERE id = $1 AND status = 'pendiente'
           AND ($2 = 'rechazada' OR r.amount_cents + (
             SELECT coalesce(sum(previous.amount_cents), 0)
@@ -317,15 +318,19 @@ function crmServices(app, pool, requireAuth, requireModule, ready) {
             WHERE previous.account_id = r.account_id AND previous.status = 'aprobada'
               AND previous.reviewed_at >= ${TODAY}
           ) <= $4)
-        RETURNING r.id,r.account_id,r.amount_cents,r.welcome_code
+        RETURNING r.id,r.account_id,r.amount_cents,r.welcome_code,r.credited_credits
       `, [req.params.id, status, req.user, LIMIT_CENTS]);
       if (!result) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'La solicitud ya se revisó, no existe o excede el límite diario de S/ 500.' });
       }
+      if (result.credited_credits > 0) {
+        await client.query('UPDATE public.portal_accounts SET credits=credits+$2 WHERE id=$1',
+          [result.account_id, result.credited_credits]);
+      }
       const bonus = status === 'aprobada' && result.welcome_code ? await grantWelcomeBonus(client, result) : 0;
       await client.query('COMMIT');
-      return res.json({ status, welcome_bonus_credits: bonus });
+      return res.json({ status, credited_credits: result.credited_credits, welcome_bonus_credits: bonus });
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;
