@@ -342,6 +342,11 @@ router.post('/jugar', limitar(60, 60_000), requiereSesion, async (req, res) => {
   } catch (e) { console.error('jugar portal:', e.message); res.status(500).json({ error: 'Error del servidor.' }); }
 });
 
+require('./blackjack')(router, pool, requiereSesion, limitar, (_req, res, next) => {
+  if (!res.locals.portalServicesReady) return res.status(503).json({ error: 'La mesa de Blackjack no está disponible.' });
+  next();
+}, APUESTA_MAXIMA);
+
 require('./portal-services').portalServices(router, pool, requiereSesion, limitar);
 
 module.exports = router;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ATLANTY CITY · Sala de juegos</title>
 <meta name="description" content="Explora la ruleta y las tragamonedas de ATLANTY CITY con créditos de demostración.">
-<link rel="stylesheet" href="/assets/css/portal.css">
+<link rel="stylesheet" href="/assets/css/portal.css?v=blackjack">
 </head>
 <body>
 <header class="site-header">
@@ -142,6 +142,20 @@
       <div class="bets">
         <button class="red" data-c="rojo" type="button">Rojo</button>
         <button class="black" data-c="negro" type="button">Negro</button>
+      </div>
+    </div>
+    <div class="panel blackjack-table">
+      <h2>Blackjack</h2>
+      <p class="muted">Apuesta fichas con tus créditos. Acércate a 21 sin pasarte.</p>
+      <div class="blackjack-hands">
+        <div><h3>Crupier</h3><div id="bj-dealer" class="blackjack-cards"></div></div>
+        <div><h3 id="bj-player-title">Tu mano</h3><div id="bj-player" class="blackjack-cards"></div></div>
+      </div>
+      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack paga 3:2.</p>
+      <div class="row">
+        <button id="bj-deal" type="button">Apostar y repartir</button>
+        <button id="bj-hit" type="button" class="alt hide">Pedir carta</button>
+        <button id="bj-stand" type="button" class="alt hide">Plantarse</button>
       </div>
     </div>
   </div>
@@ -290,6 +304,7 @@ function entrar(d){
     loadRecharges();
   } else {
     show("lobby");
+    resumeBlackjack();
   }
 }
 function salirLocal() {
@@ -563,7 +578,7 @@ setAccessMode(location.pathname !== "/registro");
 show(recoveryPage ? "recovery" : accessPage ? "auth" : "welcome");
 if (!recoveryPage) restoreSession();
 
-const gameButtons = [...document.querySelectorAll("#spin, [data-c]")];
+const gameButtons = [...document.querySelectorAll("#spin, [data-c], #bj-deal, #bj-hit, #bj-stand")];
 const stakeButtons = [...document.querySelectorAll("[data-stake]")];
 let busy = false;
 
@@ -581,6 +596,77 @@ function setPlaying(playing) {
     control.disabled = playing;
   });
 }
+
+let blackjackHand = null;
+
+function paintCards(id, cards, hidden = false) {
+  const hand = $(id);
+  const faces = hidden ? [...cards, ""] : cards;
+  faces.forEach((face, index) => {
+    if (hand.children[index]?.dataset.face === face) return;
+    const card = document.createElement("span");
+    card.className = "blackjack-card" + (face ? /[♥♦]$/.test(face) ? " blackjack-red" : "" : " blackjack-back");
+    card.dataset.face = face;
+    card.style.animationDelay = (index * 65) + "ms";
+    card.textContent = face || "♠";
+    if (!face) card.setAttribute("aria-label", "Carta boca abajo");
+    if (hand.children[index]) hand.children[index].replaceWith(card);
+    else hand.append(card);
+  });
+  while (hand.children.length > faces.length) hand.lastElementChild.remove();
+}
+
+function showBlackjack(result) {
+  const pending = result && result.premio === null;
+  blackjackHand = pending ? result : null;
+  $("bj-deal").classList.toggle("hide", Boolean(pending));
+  $("bj-hit").classList.toggle("hide", !pending);
+  $("bj-stand").classList.toggle("hide", !pending);
+  if (!result) return;
+  credits = result.creditos;
+  $("bal").textContent = credits;
+  paintCards("bj-dealer", result.crupier, pending);
+  paintCards("bj-player", result.jugador);
+  $("bj-player-title").textContent = "Tu mano · " + result.total;
+  if (pending) $("bj-message").textContent = result.apuesta + " fichas en juego. Pide carta o plántate.";
+  else if (result.premio === result.apuesta) $("bj-message").textContent = "Empate. Recuperaste tu apuesta.";
+  else if (result.premio > 0) $("bj-message").textContent = "Ganaste. Recibiste " + result.premio + " fichas con la apuesta incluida.";
+  else $("bj-message").textContent = "Perdiste " + result.apuesta + " fichas.";
+}
+
+async function resumeBlackjack() {
+  setPlaying(true);
+  try {
+    const response = await api("/blackjack");
+    if (response.ok) showBlackjack(response.data);
+    else $("bj-message").textContent = response.error;
+  } finally {
+    setPlaying(false);
+  }
+}
+
+async function playBlackjack(action) {
+  if (busy) return;
+  const apuesta = $("stake").valueAsNumber;
+  setPlaying(true);
+  $("bj-message").textContent = "Preparando cartas…";
+  try {
+    const response = await api("/blackjack", { action, apuesta });
+    if (response.ok) showBlackjack(response.data);
+    else {
+      if (blackjackHand || action === "deal") {
+        const state = await api("/blackjack");
+        if (state.ok) showBlackjack(state.data);
+      }
+      $("bj-message").textContent = response.error;
+    }
+  } finally {
+    setPlaying(false);
+  }
+}
+$("bj-deal").onclick = () => playBlackjack("deal");
+$("bj-hit").onclick = () => playBlackjack("hit");
+$("bj-stand").onclick = () => playBlackjack("stand");
 
 async function play(game, color) {
   if (busy) return;

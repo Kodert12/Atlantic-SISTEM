@@ -283,3 +283,40 @@ input { width: 100%; }
 }
 .support-own { margin-left: auto; background: #b98a322b; }
 .support-message p { margin: 4px 0 0; white-space: pre-wrap; }
+
+.blackjack-table {
+  grid-column: 1 / -1;
+  background: radial-gradient(ellipse at top, #194c3e, #102522 75%);
+}
+.blackjack-hands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-block: 16px;
+}
+.blackjack-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 65px;
+}
+.blackjack-card {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 62px;
+  border-radius: 6px;
+  background: #fff6db;
+  color: #182320;
+  font-weight: 800;
+  box-shadow: 0 3px 8px #0005;
+  animation: blackjack-deal 240ms ease-out both;
+}
+.blackjack-red { color: #a41d37; }
+.blackjack-back { background: repeating-linear-gradient(45deg, #724420 0 5px, #3d2c25 5px 10px); color: #fff6db; }
+@keyframes blackjack-deal {
+  from { transform: translate(24px, -10px) rotate(8deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blackjack-card { animation: none; }
+}

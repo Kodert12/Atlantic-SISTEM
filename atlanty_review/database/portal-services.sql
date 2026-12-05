@@ -136,3 +136,18 @@ SELECT public.crm_import_plays(NULL), public.crm_import_recharges(NULL);
 
 REVOKE EXECUTE ON FUNCTION public.crm_import_plays(bigint), public.crm_import_recharges(bigint),
   public.crm_sync_portal_operation() FROM PUBLIC, anon, authenticated;
+
+UPDATE public.portal_games SET enabled=true WHERE code='blackjack';
+INSERT INTO public.portal_machines(game_code,code,name)
+VALUES ('blackjack','blackjack-01','Mesa de Blackjack 01')
+ON CONFLICT (game_code,code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.portal_blackjack_hands (
+  account_id bigint PRIMARY KEY REFERENCES public.portal_accounts(id) ON DELETE CASCADE,
+  bet integer NOT NULL CHECK (bet BETWEEN 1 AND 1000),
+  deck text[] NOT NULL,
+  player text[] NOT NULL,
+  dealer text[] NOT NULL
+);
+ALTER TABLE public.portal_blackjack_hands ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.portal_blackjack_hands FROM anon, authenticated;
