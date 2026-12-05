@@ -131,14 +131,14 @@
     <div class="panel">
       <h2>Tragamonedas</h2>
       <div class="reels"><div class="reel" id="r0">🍒</div><div class="reel" id="r1">🍋</div><div class="reel" id="r2">🔔</div></div>
-      <div class="msg" id="slotMsg" aria-live="polite">Premio según la combinación de símbolos.</div>
+      <div class="msg" id="slotMsg" aria-live="polite">Un par devuelve la apuesta. Tres iguales pagan 6×, o 20× con tres sietes.</div>
       <div class="row centered"><button id="spin" type="button">Girar</button></div>
     </div>
 
     <div class="panel">
       <h2>Ruleta</h2>
       <div class="ball" id="ball">–</div>
-      <div class="msg" id="rouMsg" aria-live="polite">Elige rojo o negro. El color ganador paga 2×.</div>
+      <div class="msg" id="rouMsg" aria-live="polite">Elige rojo o negro. El color ganador devuelve 1,95× en total, redondeado hacia abajo a fichas enteras.</div>
       <div class="bets">
         <button class="red" data-c="rojo" type="button">Rojo</button>
         <button class="black" data-c="negro" type="button">Negro</button>
@@ -151,7 +151,7 @@
         <div><h3>Crupier</h3><div id="bj-dealer" class="blackjack-cards"></div></div>
         <div><h3 id="bj-player-title">Tu mano</h3><div id="bj-player" class="blackjack-cards"></div></div>
       </div>
-      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack paga 3:2.</p>
+      <p id="bj-message" class="msg" role="status">Elige el importe y reparte una mano. Blackjack natural paga 6:5 de ganancia, redondeada hacia abajo a fichas enteras.</p>
       <div class="row">
         <button id="bj-deal" type="button">Apostar y repartir</button>
         <button id="bj-hit" type="button" class="alt hide">Pedir carta</button>
@@ -706,9 +706,9 @@ async function play(game, color) {
       $("ball").style.background = { rojo: "#8a2338", negro: "#0a0a0a", verde: "#1f6b3a" }[data.color];
       outcome = `Salió ${data.numero} (${data.color}). `;
     }
-    message.className = data.premio ? "msg win" : "msg lose";
+    message.className = data.premio > data.apuesta ? "msg win" : data.premio === data.apuesta ? "msg" : "msg lose";
     message.textContent = outcome + (data.premio
-      ? `Recibiste ${data.premio} créditos.`
+      ? data.premio === data.apuesta ? "Recuperaste tu apuesta." : `Recibiste ${data.premio} créditos.`
       : `Sin premio. Apostaste ${data.apuesta} créditos.`);
   } finally {
     reels.forEach(reel => reel.classList.remove("spin"));
