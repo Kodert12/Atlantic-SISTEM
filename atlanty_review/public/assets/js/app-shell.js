@@ -57,6 +57,7 @@ function render() {
   const current = ROUTES.find(([key]) => key === page);
   $('#current-breadcrumb').textContent = `ATLANTY CITY / ${current ? current[1] : 'Dashboard'}`;
   $('#current-user').textContent = user;
+  $('#current-module').textContent = current ? current[1] : 'Dashboard';
   document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
     const allowed = canViewRoute(button.dataset.route);
     button.hidden = !allowed;
@@ -120,10 +121,40 @@ $('#login').addEventListener('submit', async event => {
   } finally { button.disabled = false; }
 });
 
+const mobileNavigation = window.matchMedia('(max-width: 760px)');
+const navigationToggle = $('#mobile-nav-toggle');
+const navigationSidebar = $('#crm-sidebar');
+const navigationBackdrop = $('#mobile-nav-backdrop');
+const navigationMain = document.querySelector('#system-screen > .main');
+
+function setMobileNavigation(open, restoreFocus = false) {
+  const active = mobileNavigation.matches && open;
+  navigationToggle.setAttribute('aria-expanded', String(active));
+  navigationSidebar.classList.toggle('mobile-open', active);
+  navigationSidebar.inert = mobileNavigation.matches && !active;
+  navigationBackdrop.hidden = !active;
+  navigationMain.inert = active;
+  document.body.classList.toggle('mobile-nav-open', active);
+  if (active) $('#mobile-nav-close').focus();
+  else if (restoreFocus && mobileNavigation.matches) navigationToggle.focus();
+}
+
+setMobileNavigation(false);
+mobileNavigation.addEventListener('change', () => setMobileNavigation(false));
+navigationToggle.onclick = () => setMobileNavigation(true);
+$('#mobile-nav-close').onclick = navigationBackdrop.onclick = () => setMobileNavigation(false, true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !navigationBackdrop.hidden) setMobileNavigation(false, true);
+});
+
 document.querySelectorAll('#main-navigation [data-route]').forEach(button => {
   button.addEventListener('click', async () => {
     const route = button.dataset.route;
     if (!canViewRoute(route)) return;
+    if (!navigationBackdrop.hidden) {
+      setMobileNavigation(false, true);
+      window.scrollTo(0, 0);
+    }
     page = route;
     filter = ''; tierFilter = ''; gameFilter = ''; incidentStatusFilter = '';
     if (['clients','members','visits','finance','dashboard','reports'].includes(route)) {

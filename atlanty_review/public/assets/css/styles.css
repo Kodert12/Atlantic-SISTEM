@@ -941,3 +941,76 @@ tbody tr:hover { background: #fafcff; }
   .crm-inbox-sidebar { border-right:0; border-bottom:1px solid #dce5f2; }
   #inbox-threads { max-height: 180px; }
 }
+
+/* Navegación y contenido del CRM en pantallas pequeñas */
+#mobile-nav-toggle, #mobile-nav-close, #mobile-nav-backdrop { display: none; }
+
+@media (max-width: 760px) {
+  body.mobile-nav-open { overflow: hidden; }
+  #system-screen > .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1050;
+    width: min(288px, 86vw);
+    height: 100dvh;
+    padding: 18px 14px max(18px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform .18s ease, visibility .18s;
+  }
+  #system-screen > .sidebar.mobile-open { visibility: visible; transform: translateX(0); }
+  #system-screen .sidebar .brand { padding: 2px 44px 16px 6px; }
+  #system-screen .sidebar .brand strong,
+  #system-screen .sidebar .navlabel { display: inline; }
+  #system-screen .sidebar .brand small,
+  #system-screen .sidebar .section-label { display: block; }
+  #system-screen .sidebar nav button { justify-content: flex-start; min-height: 44px; }
+  #mobile-nav-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1049;
+    background: #0b1429a8;
+  }
+  #mobile-nav-toggle, #mobile-nav-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 10px;
+  }
+  #mobile-nav-toggle { gap: 6px; padding-inline: 8px; background: #edf2fc; color: #183565; }
+  #mobile-nav-close { position: absolute; top: 18px; right: 12px; width: 44px; background: #243967; color: white; font-size: 23px; }
+  #system-screen .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: auto;
+    min-height: 64px;
+    flex-wrap: nowrap !important;
+    padding: 8px 12px;
+  }
+  .topbar-location { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topbar-location button { flex-shrink: 0; }
+  .topbar-context { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-context .breadcrumbs, .topbar-right .session-person, .topbar-right .avatar { display: none; }
+  #system-screen #logout { min-height: 44px; padding-inline: 10px; }
+  #system-screen .content { width: 100%; padding: 16px 12px; }
+  #system-screen .heading { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 16px; }
+  #system-screen .heading h1 { font-size: clamp(21px, 5.5vw, 26px); line-height: 1.2; }
+  #system-screen .heading .eyebrow { display: none; }
+  #system-screen .heading-actions:empty { display: none; }
+  #system-screen .heading-actions > * { min-height: 44px; }
+  #system-screen .heading-actions > * { max-width: 100%; }
+  #system-screen .cards, #system-screen .quick-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #system-screen .quick-strip > div { padding: 10px; overflow-wrap: anywhere; }
+  #system-screen .metric-value { font-size: clamp(18px, 5vw, 24px); overflow-wrap: anywhere; }
+  #system-screen .table-scroll { max-width: 100%; overflow-x: auto; }
+  #system-screen .panel-top { flex-wrap: wrap; }
+  #system-screen .toolbar > * { min-width: 0; max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #system-screen > .sidebar { transition: none; }
+}
