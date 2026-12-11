@@ -403,3 +403,40 @@ input { width: 100%; }
 .table-chip small { font-size: .7rem; }
 .table-stake input { width: min(120px,100%); }
 .table-stake p { margin: 8px 0 0; }
+
+/* Navidad */
+.site-header {
+  position: relative;
+  border-bottom-color: #706042;
+}
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8px 4px, #f7d697 1px, #f7d69744 3px, transparent 5px) 0 0 / 72px 8px repeat-x,
+    radial-gradient(circle at 32px 4px, #aeddba 1px, #5fac7866 3px, transparent 5px) 0 0 / 72px 8px repeat-x,
+    radial-gradient(circle at 56px 4px, #f4a39f 1px, #c9565255 3px, transparent 5px) 0 0 / 72px 8px repeat-x,
+    linear-gradient(90deg, #254d39, #877044, #254d39) 0 0 / 100% 1px no-repeat;
+}
+.site-header .brand-mark {
+  background: #193b31;
+  box-shadow: 0 0 12px #eac58428;
+}
+.hero {
+  border-color: #886f47;
+  box-shadow: 0 12px 38px #0005;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 97% 5%, #f5d79d 0 1px, #f5d79d55 2px, transparent 5px),
+    radial-gradient(circle at 93% 9%, #f5d79d 0 1px, transparent 4px),
+    radial-gradient(circle at 89% 5%, #b9d6bc 0 1px, transparent 3px),
+    radial-gradient(ellipse at top right, #dec08721 0, transparent 44%);
+}

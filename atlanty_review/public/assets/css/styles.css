@@ -1014,3 +1014,13 @@ tbody tr:hover { background: #fafcff; }
 @media (prefers-reduced-motion: reduce) {
   #system-screen > .sidebar { transition: none; }
 }
+
+/* Navidad */
+#system-screen .topbar {
+  box-shadow: inset 0 2px #ba985b;
+}
+#system-screen .brand .mark {
+  background: linear-gradient(135deg, #285c47, #16392e);
+  box-shadow: inset 0 0 0 1px #ddbb7b;
+  color: #ffe3a8;
+}
