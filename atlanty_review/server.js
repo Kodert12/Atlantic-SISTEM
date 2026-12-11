@@ -9,6 +9,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
 const { recordLogin } = require('./server/audit');
+const { createAuditAccess, auditDepartments } = require('./server/audit-access');
 
 const app = express();
 const port = Number(process.env.PORT) || 10000;
@@ -43,7 +44,7 @@ async function supabaseSignIn(email, password) {
    Cada clave es un módulo. Cambia los roles a tu gusto. */
 const COLLECTIONS = ['clients', 'promos', 'incidents', 'visits', 'transactions'];
 const ROLES = {
-  admin:     { clients: 'rw', promos: 'rw', incidents: 'rw', visits: 'rw', transactions: 'rw', users: 'rw' },
+  admin:     { clients: 'rw', promos: 'rw', incidents: 'rw', visits: 'rw', transactions: 'rw', users: 'rw', audit: 'r' },
   caja:      { clients: 'r', transactions: 'rw' },
   seguridad: { incidents: 'rw', visits: 'rw' },
   marketing: { clients: 'r', promos: 'rw' }
@@ -92,6 +93,11 @@ async function ensureSchema() {
 }
 
 const auditReady = ensureSchema();
+const auditAccess = createAuditAccess(pool);
+async function staffPermissions(role) {
+  if (role === 'admin' || !await auditAccess.granted(role)) return ROLES[role];
+  return { ...ROLES[role], audit: 'r' };
+}
 async function setAuditActor(db, req) {
   if (!await auditReady) throw new Error('La bitácora no está disponible.');
   await db.query("SELECT set_config('atlanty.audit_actor',$1,true),set_config('atlanty.audit_role',$2,true)",
@@ -214,7 +220,7 @@ async function authenticateStaff(rawUsername, password) {
     } catch (error) { console.error('Error en login:', error.message); }
   }
 
-  return role ? { user: name, role, permissions: ROLES[role] } : null;
+  return role ? { user: name, role, permissions: await staffPermissions(role) } : null;
 }
 
 async function respondWithStaffSession(res, staff) {
@@ -243,7 +249,11 @@ app.post('/api/portal/login', loginLimiter, async (req, res, next) => {
   req.body.email = username;
   return next();
 });
-app.get('/api/me', requireAuth, (req, res) => res.json({ user: req.user, role: req.role, permissions: req.permissions }));
+app.get('/api/me', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({
+    user: req.user, role: req.role, permissions: await staffPermissions(req.role)
+  });
+});
 app.post('/api/logout', (_req, res) => {
   res.clearCookie(cookieName, { httpOnly: true, secure: isProduction, sameSite: 'strict', path: '/' });
   res.status(204).end();
@@ -392,8 +402,27 @@ app.put('/api/state', requireAuth, async (req, res) => {
   } finally { client.release(); }
 });
 
-/* ---------- Administración de usuarios (solo módulo 'users') ---------- */
-app.get('/api/audit', requireAuth, requireModule('users'), async (req, res) => {
+/* ---------- Bitácora ---------- */
+app.get('/api/audit/access', requireAuth, requireModule('users', 'rw'), async (_req, res) => {
+  if (!await auditAccess.ready) return res.status(503).json({ error: 'El control de acceso no está disponible.' });
+  res.set('Cache-Control', 'no-store').json(await auditAccess.list());
+});
+app.patch('/api/audit/access/:role', requireAuth, requireModule('users', 'rw'), async (req, res) => {
+  const { role } = req.params;
+  const { enabled } = req.body || {};
+  if (!auditDepartments.includes(role) || typeof enabled !== 'boolean') {
+    return res.status(400).json({ error: 'Gerencia o estado inválido.' });
+  }
+  if (!await auditAccess.ready || !await auditReady) {
+    return res.status(503).json({ error: 'El control de acceso no está disponible.' });
+  }
+  await auditAccess.set(role, enabled, req.user);
+  res.json({ role, enabled });
+});
+app.get('/api/audit', requireAuth, async (req, res) => {
+  if (req.role !== 'admin' && !await auditAccess.granted(req.role)) {
+    return res.status(403).json({ error: 'No tienes acceso a la bitácora.' });
+  }
   if (!await auditReady) return res.status(503).json({ error: 'La bitácora no está disponible.' });
   const before = typeof req.query.before === 'string' && /^\d{1,18}$/.test(req.query.before) ? req.query.before : null;
   const kind = ['cliente','personal'].includes(req.query.kind) ? req.query.kind : null;
@@ -406,6 +435,7 @@ app.get('/api/audit', requireAuth, requireModule('users'), async (req, res) => {
   res.set('Cache-Control','no-store').json({ events: rows.slice(0,50), next: rows.length > 50 ? rows[49].id : null });
 });
 
+/* ---------- Administración de usuarios (solo módulo 'users') ---------- */
 app.get('/api/roles', requireAuth, requireModule('users'), (_req, res) => res.json(ROLES));
 
 app.get('/api/users', requireAuth, requireModule('users'), async (_req, res) => {

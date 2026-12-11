@@ -25,7 +25,7 @@ const ROUTE_PERMISSION = {
   'portal-balances': 'transactions',
   'portal-recharges': 'transactions',
   'portal-support': null,
-  audit: 'users',
+  audit: 'audit',
   settings: 'users' // solo administradores
 };
 
